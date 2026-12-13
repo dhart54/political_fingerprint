@@ -1,0 +1,306 @@
+UNRELEASED SOURCE CHECKPOINT. Not applied to this branch's app.
+Requires previous verified analyst resolution-stage source at 92f9747f77cd3489ea860873e544dc91748c1084. Archival contents and generated reports remain in private replay.
+Partition a bounded all-amendment screen before opening marks. Only one separately recorded Health action enters the exact ledger; reject ambiguous and conflicting texts, preserve control and unreviewed scope, and do not invent a vote or broaden the whole-bill position. No publication or ranking change.
+
+diff --git a/local-preview/coverage-analyst/browser5894.py b/local-preview/coverage-analyst/browser5894.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/browser5894.py
+@@ -0,0 +1,27 @@
++from export5894 import *
++import tempfile,os
++from playwright.sync_api import sync_playwright
++with tempfile.TemporaryDirectory() as td,sync_playwright() as p:
++ b=p.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox'])
++ for m in PARENT:
++  out=Path(td)/m;receipt=export(m,out)
++  for width in [390,1440]:
++   ctx=b.new_context(viewport={'width':width,'height':844});ctx.set_default_timeout(3500)
++   hits=[];errors=[];ctx.route('https://**',lambda r:r.abort())
++   ctx.on('request',lambda r:hits.append(r.url) if r.url.startswith('https:') else None)
++   q=ctx.new_page();q.on('pageerror',lambda e:errors.append(str(e)));q.goto((out/'review.html').as_uri())
++   pane=q.locator('#pane');assert q.locator('h1').inner_text()==NAMES[m] and not hits
++   for i in ['2023649','2023650','2023662','2023666']:
++    q.locator('#q').fill(i);q.locator('#rows button').first.click()
++    assert 'Unjoined' in pane.text_content() and 'Recorded mark:' not in pane.text_content(),pane.text_content()[:200]
++   q.locator('#clear').click();q.locator('#kind').select_option('Health amendment')
++   assert q.locator('#rows button').count()==1;q.locator('#rows button').first.click()
++   text=pane.inner_text()
++   for s in ['H5837','Part B No. 123','Clerk amendment 66','initial voice announcement','not a vote on final passage','Recorded mark: '+receipt['action']['mark']]:assert s in text,s
++   for name,u in [('Clerk vote','https://clerk.house.gov/Votes/2023674'),('Voted text',URLS[R2]),('Bill status',URLS[B]),('Committee report',URLS[G]),('Clerk XML','https://clerk.house.gov/evs/2023/roll674.xml')]:
++    a=pane.get_by_role('link',name=name,exact=True);assert a.get_attribute('href')==u
++    with ctx.expect_event('request',predicate=lambda r:r.url==u):a.click(no_wait_after=True)
++   assert len(hits)==5 and not errors and q.evaluate('document.documentElement.scrollWidth<=innerWidth')
++   print(m,width,len(hits),'targets; 4 controls')
++   ctx.close()
++ b.close()
+diff --git a/local-preview/coverage-analyst/export5894.py b/local-preview/coverage-analyst/export5894.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/export5894.py
+@@ -0,0 +1,24 @@
++"""Cold one-member export, including review queue annotated separately from the journal."""
++from test_resolution import base,complete,command,run
++from triage5894 import triage,D,Path
++from health5894 import *
++import sys
++PIN={'F000477':'8701ed21c27d2cb38974fe743adc5c099572437c0e8088070248d4d2cb5484d2','M001184':'06f99f4721decb1bb95723984d3cfd0ce7b077e12640330d8f3052ad3d31ba2f'}
++def export(m,out):
++ need(m in PARENT,'wrong member');out.mkdir()
++ s=triage();need(dig(enc(s))==SCREEN and enc(s)==(D/'screen.json').read_bytes(),'changed screen')
++ db=out/'review.db';base(db,m);prior,h=complete(db,m,out/'prior.html')
++ need(h==PARENT[m],'wrong base')
++ now=command(db,m,h,'--ingest',str(D/(m+'.health.json')),'--expected',PIN[m])
++ head=now['head'];need(command(db,m,head,'--html',str(out/'review.html'))==now,'cold readback drift')
++ model,_=run(db,m,head)
++ need([i for i,x in model['rows'].items() if prior['rows'][i]!=x]==[I],'unrelated change')
++ index={x['roll']:x for x in s['cohort']}
++ queue=[x|({'screen_only':index[x['roll']]} if x['roll'] in index else {})for x in model['rows'].values() if x['state'] in {'hold','unjoined'}]
++ queue.sort(key=lambda x:(x['state']!='hold',x.get('priority',x.get('queue_priority',99)),x['key']))
++ need(len(queue)==1694 and sum('screen_only' in x for x in queue)==24 and all(x['member']==m for x in queue),'bad partition')
++ (out/'pending.ndjson').write_bytes(b''.join(enc(x)+b'\n'for x in queue))
++ receipt=dict(member=m,head=head,source_parent=h,manifest=PIN[m],states=model['states'],action=model['rows'][I],screen=SCREEN,triaged=s['counts'],verified=1,screen_holds=[x for x in s['cohort']if x['state']=='conflict-hold'],credit=0)
++ (out/'receipt.json').write_bytes(enc(receipt));print(m,head,model['states'],dig(enc(receipt)),flush=True)
++ return receipt
++if __name__=='__main__':export(sys.argv[1],Path(sys.argv[2]))
+diff --git a/local-preview/coverage-analyst/health5894.py b/local-preview/coverage-analyst/health5894.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/health5894.py
+@@ -0,0 +1,49 @@
++"""Apply only the exact preselected motion to one journal. Screening is not review credit."""
++from triage5894 import FILES,B,G,R2,URLS,dig,ET,need,enc,norm,json,Counter
++from supplement import NAMES,shape
++PARENT={'F000477':'eec2d6ccb9e7b14389adf2d2c1d1653f6416d13b88686be03e362a8c17b801a1','M001184':'ee5424adc80e1101cff548d6690f41233c72417378dc90d76698a2921ee86501'}
++SCREEN='b21668fbe718db81e877efd0dbed97148257a95aa66d5f16b2d380a4f13f1f02'
++CLERK='23170355caa3e64ad8a455140c5837b78fbb5295d4a44722ab3b1b2ada603f6d'
++KEYS=('clerk','status','text','report','screen')
++I='2023674'
++def plan(m):
++ return dict(schema='pf-supplement/5',source_parent=PARENT[m],member=m,entries=[dict(roll=I,mode='floor-health',version='118hamdt790',locator='H5837 · Part B No. 123',clerk=CLERK,status=FILES[B],text=FILES[R2],report=FILES[G],screen=SCREEN)])
++def eligible(s):
++ need(len(s['cohort'])==25 and s['hashes']==FILES,'screen drift')
++ [z]=[z for z in s['cohort'] if z['state']=='eligible']
++ need(z['roll']==I and z['part_B']==123 and z['version']=='118hamdt790' and z['order']=='A066' and z['record_page']=='H5837' and z['record']==URLS[R2],'wrong crosswalk')
++ need(z['floor_text']==z['report_text'] and 'Centers for Disease Control and Prevention to conduct or support any firearm injury and mortality prevention research.' in z['floor_text'],'scope')
++ need(z['offered']=='2023-11-14' and z['recorded_action']=='2023-11-15','offer is not the vote')
++ return z
++def member(x,m,r):
++ md=r.find('vote-metadata').findtext
++ need(x['state']=='unjoined' and x['stage_queue']=='exact-amendment-pending' and x['member']==m and x['roll']==I and x['key']=='118-1:674' and x['measure']=='H R 5894','wrong question')
++ need(x['xml_sha']==CLERK and x['vote']=='https://clerk.house.gov/Votes/2023674' and x['xml']=='https://clerk.house.gov/evs/2023/roll674.xml','wrong source')
++ need([md(k)for k in ('congress','session','committee','rollcall-num','legis-num','vote-type','vote-result','amendment-num','action-date')]==['118','1st','U.S. House of Representatives','674','H R 5894','RECORDED VOTE','Agreed to','66','15-Nov-2023'],'wrong recorded stage')
++ need(md('amendment-author')==x['descriptor']=='Miller-Meeks of Iowa Part B Amendment No. 123' and md('vote-question')==x['question']=='On Agreeing to the Amendment','wrong descriptor')
++ [row]=[j for j in r.findall('vote-data/recorded-vote') if j.find('legislator').get('name-id')==m]
++ who=row.find('legislator');mark=row.findtext('vote')
++ need(who.get('role')=='legislator' and who.get('sort-field')==NAMES[m].split()[-1] and mark in ('Aye','No'),'wrong member or no direction')
++ return mark
++def action(b,x):
++ [a]=[a for a in b.findall('amendments/amendment') if a.findtext('number')=='790' and a.findtext('type')=='HAMDT' and a.findtext('congress')=='118']
++ [offer]=[j for j in a.findall('actions/actions/item') if j.findtext('text','').startswith('Amendment (A066) offered by')]
++ need(offer.findtext('text')=='Amendment (A066) offered by Mrs. Miller-Meeks. (consideration: CR H5837-5838; text: CR H5837)' and offer.findtext('actionDate')=='2023-11-14','proxy or wrong floor stage')
++ [pending]=[j for j in b.findall('actions/item') if j.findtext('text','').startswith('POSTPONED PROCEEDINGS') and 'Miller-Meeks amendment No. 123' in j.findtext('text') and 'demanded a recorded vote' in j.findtext('text')]
++ need(pending.findtext('actionDate')=='2023-11-14' and 'voice vote' in pending.findtext('text'),'voice stage')
++ last=a.find('latestAction')
++ need(last.findtext('actionDate')=='2023-11-15' and last.findtext('text')=='On agreeing to the Miller-Meeks amendment (A066) Agreed to by recorded vote: 216 - 211 (Roll no. 674).' and last.findtext('links/link/url')==x['xml'],'wrong final stage')
++ votes=a.findall('actions/actions/item/recordedVotes/recordedVote')
++ need(votes and all([v.findtext(k)for k in ('congress','sessionNumber','rollNumber','chamber','url')]==['118','1','674','House',x['xml']] for v in votes),'roll mismatch')
++def append_health(model,pin,manifest,files):
++ m=model['member'];need(manifest==plan(m) and pin==PARENT[m],'selection or head changed')
++ a=manifest['entries'][0];need(set(files)=={a[k]for k in KEYS} and all(dig(b)==h for h,b in files.items()),'source mismatch')
++ s=json.loads(files[SCREEN]);z=eligible(s);rows=model['rows'].copy()
++ need(all(rows[t['roll']]['state']=='unjoined' and rows[t['roll']]['member']==m and rows[t['roll']]['measure']=='H R 5894' for t in s['cohort']),'prior review collision')
++ x=rows[I];mark=member(x,m,ET.fromstring(files[CLERK]));action(ET.fromstring(files[FILES[B]]).find('bill'),x)
++ need(model['cutoff']>=z['recorded_action'] and z['floor_text'] in norm(files[FILES[R2]]) and z['report_text'] in norm(files[FILES[G]]),'wrong receipt')
++ y={k:x[k] for k in ('member','roll','key','question','vote','xml','descriptor')}
++ y.update(day=z['recorded_action'],mark=mark,measure='118hr5894',version=z['version'],result='Agreed to',text=URLS[R2],text_sha=a['text'],vote_sha=CLERK,status_sha=a['status'],status_url=URLS[B],report=URLS[G],report_sha=a['report'],locator=a['locator'],kind='Health amendment',state='reviewed-not-linked',direct_weight=0,lane='amendment-only',title='Proposed limit on CDC research funding',scope='The proposal would bar this bill’s funds for CDC research on firearm injury and mortality prevention. Offered November 14, 2023. The initial voice announcement was not an individual vote. On November 15 the recorded amendment vote was 216–211 in favor. This was not a vote on final passage or proof the restriction became law. Clerk amendment 66; report Part B No. 123.')
++ rows[I]=y
++ delta=dict(mode='floor-health',before='unjoined',after=y['state'],anchor='CDC research funding restriction')|{k:y[k] for k in ['roll','mark','version','locator','vote','text']}
++ return model|dict(rows=rows,states=Counter(r['state']for r in rows.values()),history=model['history']+[delta],edition='Health amendment · no ranking change')
+diff --git a/local-preview/coverage-analyst/readback.py b/local-preview/coverage-analyst/readback.py
+--- a/local-preview/coverage-analyst/readback.py
++++ b/local-preview/coverage-analyst/readback.py
+@@ -54,6 +54,7 @@
+  if(x.display)add(pane,'p','Reader: '+x.display.route+' / '+x.display.step);
+  if(x.display?.precision==='shared-article-no-page-label')add(pane,'p','Shared article; the reader does not name the precise page.').className='flag';
+  const nav=add(pane,'nav','');link(nav,'Clerk vote',x.vote);link(nav,x.kind==='Held'?'Held source':'Voted text',x.alternate||x.text);link(nav,'Bill status',x.status_url);link(nav,'Clerk XML',x.xml);
++ if(x.report)link(nav,'Committee report',x.report);
+  if(x.original_motion){
+   link(nav,'First House passage',x.original_motion.vote);
+   link(nav,'First House text',x.original_motion.text);
+diff --git a/local-preview/coverage-analyst/supplement.py b/local-preview/coverage-analyst/supplement.py
+--- a/local-preview/coverage-analyst/supplement.py
++++ b/local-preview/coverage-analyst/supplement.py
+@@ -15,6 +15,9 @@
+  require(type(x) is dict and set(x)==set(fields.split()),'extra or missing fields')
+ 
+ def evidence_keys(entry):
++ if entry.get('mode')=='floor-health':
++  from health5894 import KEYS
++  return KEYS
+  if entry.get('mode')=='resolution':return ('clerk','status','text','control','prior_clerk','prior_text') if entry['roll']=='2023253' else ('clerk','status','text','control')
+  return ('clerk','status','text','earlier') if entry.get('mode')=='concurrence' else ('clerk','status','text')
+ 
+@@ -108,6 +111,9 @@
+    kind='Package context',direct_weight=0,state='reviewed-not-linked',lane='package-context-only',scope='Context only. The recorded mark covers the whole motion, not this individual provision.',anchor=a['anchor']) | stage_data
+ 
+ def project(model,pin,manifest,blobs):
++ if manifest.get('schema')=='pf-supplement/5':
++  from health5894 import append_health
++  return append_health(model,pin,manifest,blobs)
+  if manifest.get('schema')=='pf-supplement/4':
+   from resolution import apply_batch
+   return apply_batch(model,pin,manifest,blobs)
+diff --git a/local-preview/coverage-analyst/test5894.py b/local-preview/coverage-analyst/test5894.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/test5894.py
+@@ -0,0 +1,39 @@
++from export5894 import *
++from triage5894 import extract,source,R1
++from copy import deepcopy
++import unittest,tempfile
++class Stage(unittest.TestCase):
++ def test_screen(self):
++  s=triage();self.assertEqual(dig(enc(s)),SCREEN)
++  self.assertEqual(s['counts'],{'Health':3,'non-Health':12,'unresolved':10})
++  z={x['part_B']:x for x in s['cohort']}
++  self.assertEqual({n for n in z if z[n]['state']=='conflict-hold'},{28,86})
++  self.assertEqual(z[32]['state'],'control');self.assertEqual(eligible(s),z[123])
++  self.assertIn('$100,000,000',z[28]['report_text']);self.assertNotIn('$100,000,000',z[28]['floor_text'])
++  self.assertEqual(z[111]['floor_text'].count('$1,000,000'),2)
++  for n in (28,32,86,111):
++   t=deepcopy(s);next(x for x in t['cohort'] if x['part_B']==n)['state']='eligible'
++   with self.assertRaises(ValueError):eligible(t)
++  for n,who,page in [('28','Good','H5778'),('32','Good','H5777'),('32','Rosendale','H5778')]:
++   with self.assertRaises(ValueError):extract(norm(source(R1)),n,who,page)
++ def test_stage(self):
++  m='F000477'
++  x=next(x for x in map(json.loads,(D/'baseline/F000477.queue.ndjson').read_bytes().splitlines())if x['roll']==I)
++  for k,value in [('amendment-num','123'),('action-date','14-Nov-2023'),('vote-type','VOICE'),('vote-result','Failed'),('amendment-author','Miller of Illinois Part B Amendment No. 121')]:
++   r=ET.parse(D/'raw/roll674.xml');r.find('vote-metadata/'+k).text=value
++   with self.assertRaises(ValueError):member(x,m,r)
++  with self.assertRaises(ValueError):member(x,'M001184',ET.parse(D/'raw/roll674.xml'))
++  for old,new in [('offered by Mrs. Miller-Meeks.','offered by Mrs. Miller-Meeks on behalf of another.'),('Miller-Meeks amendment (A066) Agreed to','Miller-Meeks amendment (A066) Failed'),('Miller-Meeks amendment No. 123','Miller-Meeks amendment No. 121')]:
++   raw=source(B);modified=raw.replace(old.encode(),new.encode());self.assertNotEqual(raw,modified)
++   with self.assertRaises(ValueError):action(ET.fromstring(modified).find('bill'),x)
++ def test_fresh(self):
++  with tempfile.TemporaryDirectory()as td:
++   for m in PARENT:
++    out=Path(td)/m;t=export(m,out);y=t['action']
++    self.assertEqual((y['mark'],y['direct_weight'],y['member']),('No' if m=='F000477' else 'Aye',0,m))
++    self.assertEqual(t['states']['unjoined'],1691);self.assertEqual(t['states']['hold'],3)
++    q=[json.loads(s)for s in (out/'pending.ndjson').read_bytes().splitlines()]
++    self.assertEqual(sum(x.get('screen_only',{}).get('state')=='conflict-hold' for x in q),2)
++    x=plan(m);files={h:(D/'blobs'/h).read_bytes() for h in [x['entries'][0][k]for k in KEYS]}
++    with self.assertRaises(ValueError):run(out/'review.db',m,t['head'],(enc(x),PIN[m],files))
++    self.assertEqual(run(out/'review.db',m,t['head'])[1],t['head'])
+diff --git a/local-preview/coverage-analyst/triage5894.py b/local-preview/coverage-analyst/triage5894.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/triage5894.py
+@@ -0,0 +1,104 @@
++"""Neutral selection. Reads only queue metadata and official text, never member votes."""
++from pathlib import Path
++from hashlib import sha256
++from collections import Counter
++from xml.etree import ElementTree as ET
++import re,html,json,subprocess
++D=Path(__file__).resolve().parent
++FILES={
++'BILLSTATUS-118hr5894.xml':'5fccd76730d03a1855e32d95073c3334264e7dbb7cf21bcc73e0023311e58e57',
++'CREC-2023-11-14-pt1-PgH5740.htm':'059f854d5bfce204e38f92de21b5705d1d9a1437e975294018c74224fc5d6675',
++'CREC-2023-11-14-pt2-PgH5809-2.htm':'91d3369bed602226722f860c0f774d5d76ef5edf7f1994bff43b4aac71482ae4',
++'CPRT-118HPRT54089.pdf':'42e0857a8136115e3e9d64370fa01386b39ca93035f60278a4dd966aed9ecc45',
++'CRPT-118hrpt272.htm':'73a9c96ffe004bcf05fc5474269c26a404d6d2adce1c3710c3e4680f32b2ba62'}
++B,R1,R2,P,G=FILES
++ROOT='https://www.govinfo.gov/content/pkg/'
++URLS={B:'https://www.govinfo.gov/bulkdata/BILLSTATUS/118/hr/'+B,R1:ROOT+'CREC-2023-11-14/html/'+R1,R2:ROOT+'CREC-2023-11-14/html/'+R2,P:ROOT+'CPRT-118HPRT54089/pdf/'+P,G:ROOT+'CRPT-118hrpt272/html/'+G}
++HASH={'F000477':'0a4c1abed9e5ebce06d2fff913300377ca8c70768dfecc222da7a075a98d0768','M001184':'7f2a3c08360872deed67eda54d8f97d4b015ddbfb96b1d965e349adec81bd0dd'}
++def dig(b):return sha256(b).hexdigest()
++def enc(x):return json.dumps(x,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()
++def need(x,msg):
++ if not x:raise ValueError(msg)
++def norm(b):return ' '.join(html.unescape(b.decode()).split())
++def source(f):
++ b=(D/'raw'/f).read_bytes();need(dig(b)==FILES[f],'source drift '+f);return b
++# Categories apply only to the direct-health screen. No inference of global relevance.
++H='Health';N='non-Health';U='unresolved'
++T={
++1:(U,'OSHA administrative expenses; no distinct health service.'),
++28:(H,'General medical sciences research account. HOLD: Record and report differ on offset and first-dollar instruction.'),
++32:(H,'Minority health and health disparities research. Adjacent same-author check only.'),
++33:(U,'Fogarty Center institutional appropriation; no specific program identified here.'),
++35:(U,'NIH Director administrative funding.'),
++55:(U,'General departmental management covering multiple purposes.'),
++69:(N,'Student financial assistance.'),
++70:(N,'Student aid administration, not a separate vote on clinical care.'),
++71:(N,'Higher education amount and set-aside.'),
++76:(N,'Institute of Education Sciences.'),
++78:(N,'National Labor Relations Board salaries and expenses.'),
++86:(U,'HHS resettlement official. HOLD: floor says used to pay; report says used by.'),
++92:(N,'Department of Education program administration.'),
++103:(U,'HHS officer salary.'),
++104:(N,'Education secretary salary.'),
++111:(U,'CMS program management; identical reduction and restoration, no net increase.'),
++112:(N,'Labor official salary, Mine Safety and Health Administration.'),
++113:(N,'Mine safety district manager salary.'),
++114:(N,'Institutional higher-education funding condition.'),
++117:(U,'HHS secretary salary.'),
++118:(N,'Education civil rights officer salary.'),
++119:(N,'Labor official salary, occupational safety.'),
++121:(U,'Office of Population Affairs funding; service not specified.'),
++123:(H,'CDC injury and mortality prevention research funding restriction.'),
++134:(U,'Research officer salary, no specific research provision.')}
++def positions(pdf):
++ pages=subprocess.check_output(['pdftotext','-layout','-','-'],input=pdf).decode().split('\f')
++ def get(p,l):
++  lines=pages[p-1].splitlines()
++  [row]=[s for s in lines if re.match(r'^\s*'+str(l)+r'\s+',s) and '$' in s]
++  span=lines[max(0,lines.index(row)-12):lines.index(row)+1]
++  return ' '.join(' '.join(span).split())
++ return get
++def selection(m):
++ raw=(D/'baseline'/(m+'.queue.ndjson')).read_bytes();need(dig(raw)==HASH[m],'changed baseline')
++ group=[x for x in map(json.loads,raw.splitlines()) if x['measure']=='H R 5894']
++ need(len(group)==25 and all(x['member']==m and x['state']=='unjoined' and x['stage_queue']=='exact-amendment-pending' and x['question']=='On Agreeing to the Amendment' for x in group),'wrong cohort')
++ need([int(x['roll'][4:]) for x in group]==[*range(648,658),*range(661,676)],'wrong coverage')
++ return group
++def extract(s,num,who,page):
++ [before,tail]=s.split('Amendment No. '+num+' Offered by ')
++ need((re.findall(r'\[\[Page (H\d+)\]\]',before) or ['H5809'])[-1]==page,'wrong page')
++ lead,body=tail.split('The text of the amendment is as follows:',1)
++ need(len(lead)<310 and 'behalf' not in lead.lower() and 'consider amendment No. '+num+' printed '+('' if num in ('92','76') else 'in ')+'part B of House Report 118-272.' in lead,'wrong offer')
++ speaker=lead.split(' The ')[0]
++ need(speaker.split()[1]==who and 'I have an amendment at the desk.' in lead,'presenter')
++ text=re.split(r'The (?:Acting )?CHAIR\. Pursuant to House Resolution 864',body,maxsplit=1)[0].strip()
++ need(0<len(text)<590 and 'Offered by' not in text,'unbounded text')
++ return speaker,text
++def triage():
++ q=selection('F000477');other=selection('M001184')
++ need([{k:v for k,v in x.items() if k!='member'} for x in q]==[{k:v for k,v in x.items() if k!='member'} for x in other],'cohort mismatch')
++ bill=ET.fromstring(source(B)).find('bill');texts={f:norm(source(f)) for f in [R1,R2,G]}
++ need(bill.findtext('number')=='5894' and bill.findtext('type')=='HR' and bill.findtext('congress')=='118','bill identity')
++ need('Rules Committee Print 118-13, modified by the amendment printed in part A of House Report 118-272' in texts[R1] and 'Page 195, beginning on line 5' in texts[G],'wrong base')
++ pdf=positions(source(P));report=texts[G].split('PART B--TEXT OF AMENDMENTS TO H.R. 5894 MADE IN ORDER')[1];out=[]
++ for x in q:
++  i=x['roll'];n=x['descriptor'].split('No. ')[-1];num=int(n)
++  [a]=[z for z in bill.findall('amendments/amendment') if z.findtext('latestAction/links/link/url')==x['xml']]
++  need(a.findtext('description').startswith('An amendment numbered '+n+' printed in Part B of House Report 118-272 ') and a.findtext('type')=='HAMDT' and a.findtext('amendedBill/number')=='5894','wrong number')
++  who=a.findtext('sponsors/item/lastName');need(who==x['descriptor'].split()[0],'speaker mismatch')
++  [act]=[j for j in a.findall('actions/actions/item') if j.findtext('text','').startswith('Amendment (A') and 'offered by' in j.findtext('text')]
++  order,page=re.search(r'Amendment \((A\d+)\).*text: CR (H\d+)',act.findtext('text')).groups()
++  need(act.findtext('actionDate')=='2023-11-14' and 'behalf' not in act.findtext('text').lower(),'wrong date or proxy')
++  article=R1 if int(page[1:])<=5792 else R2
++  speaker,op=extract(texts[article],n,who,page)
++  rpt=report.split(' '+n+'. An Amendment To Be Offered by Representative ')[1].split('Debatable for 10 Minutes',1)[1].split('----------')[0].split(' '+str(num+1)+'. An Amendment')[0].strip()
++  need((op!=rpt)==(num in (28,86)),'unexpected discrepancy '+n)
++  refs={p+':'+l:pdf(int(p),int(l)) for p,l in re.findall(r'Page (\d+), line (\d+)',op)}
++  need(bool(refs)==op.startswith('Page '),'page not found')
++  cat,reason=T[num]
++  out.append(dict(roll=i,part_B=num,version='118hamdt'+a.findtext('number'),order=order,record_page=page,record=URLS[article],speaker=speaker,offered='2023-11-14',recorded_action=a.findtext('latestAction/actionDate'),floor_text=op,report_text=rpt,report_locator='Part B No. '+n,print_context=refs,category=cat,reason=reason,state='conflict-hold' if op!=rpt else 'control' if num==32 else 'eligible' if cat==H else 'screen-only'))
++ need([x['part_B'] for x in out]==list(T),'selection drift')
++ return dict(sources=URLS,hashes=FILES,cohort=out,counts=Counter(x['category']for x in out))
++if __name__=='__main__':
++ s=triage();raw=enc(s);print(s['counts'],dig(raw))
++ with (D/'screen.json').open('xb') as f:f.write(raw)
