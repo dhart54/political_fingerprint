@@ -1,0 +1,13 @@
+// Layout fixtures only. No member positions or topic assignments from actual records.
+export const context = { legislatorId: "M001184", evidenceMemberId: "M001184", scope: "118", issue: "TEST_A" };
+export const row = {
+  canonical_action_id: "house:118:1:497", chamber: "house", session: 1,
+  congress: 118, rollcall_number: 497, vote_date: "2023-09-28",
+  question: "On Agreeing to the Amendment", measure_reference: { congress: 118, type: "hr", number: 4665 },
+  source_url: "https://clerk.house.gov/evs/2023/roll497.xml",
+};
+
+export function introduction(p) {
+  return { legislator_id: p.member, document_id: p.action, date: p.date, stage: "IH",
+    measure_id: p.key, source_url: p.source, source_sha256: p.sha256 };
+}

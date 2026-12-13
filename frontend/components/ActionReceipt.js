@@ -14,6 +14,7 @@ import {
   getPublicChamberResult,
   publicActionStatusKind,
 } from "../lib/selectedIssueExperience.mjs";
+import VerifiedRoleLine from "./VerifiedRoleLine";
 import SemanticIcon from "./SemanticIcon";
 import OfficialContactDisclosure from "./OfficialContactDisclosure";
 import { measureReferenceLabel } from "../lib/measureReference.mjs";
@@ -86,7 +87,13 @@ export default function ActionReceipt({
         </span>
       </button>
       {expanded ? (
-        <ExpandedReceipt receiptLink={buildReceiptLink(receiptContext, row)} contactContext={contactContext} representativeName={representativeName} row={row} />
+        <ExpandedReceipt
+          receiptContext={receiptContext}
+          receiptLink={buildReceiptLink(receiptContext, row)}
+          contactContext={contactContext}
+          representativeName={representativeName}
+          row={row}
+        />
       ) : null}
     </article>
   );
@@ -108,7 +115,7 @@ function ActionStatus({ label }) {
   );
 }
 
-function ExpandedReceipt({ receiptLink, contactContext, representativeName, row }) {
+function ExpandedReceipt({ receiptContext, receiptLink, contactContext, representativeName, row }) {
   const receipt = buildPublicReceipt(row);
   const limitations = receipt.limitations.length
     ? receipt.limitations
@@ -141,6 +148,7 @@ function ExpandedReceipt({ receiptLink, contactContext, representativeName, row 
         <ContextSection values={limitations} />
         <SourcesSection sources={sources} />
       </div>
+      <VerifiedRoleLine context={receiptContext} row={row} />
       {receiptLink ? <a className="source-link mt-4 inline-flex min-h-11 items-center text-sm" href={receiptLink}>
         Link to this vote
       </a> : null}

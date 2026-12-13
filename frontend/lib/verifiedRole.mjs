@@ -1,0 +1,78 @@
+import evidence from "./roleEvidence.mjs";
+import { canonicalActionId } from "./frontendPassA.mjs";
+import { measureReferenceLabel } from "./measureReference.mjs";
+
+function matchesFloor(row, proof) {
+  const measure = row.measure_reference;
+  const [, congress, session, number] = proof.action.split(":");
+  return canonicalActionId(row) === proof.action
+    && (row.canonical_action_id == null || row.canonical_action_id === proof.action)
+    && (!/^\w+:/.test(row.roll_call_id || "") || row.roll_call_id === proof.action)
+    && row.chamber?.toLowerCase?.() === "house"
+    && row.congress === Number(congress)
+    && String(row.session) === session
+    && row.rollcall_number === Number(number)
+    && row.vote_date === proof.recorded
+    && row.question === proof.question
+    && (row.vote_context?.question == null || row.vote_context.question === proof.question)
+    && [row.vote_type, row.vote_context?.vote_type].every((type) =>
+      type == null || String(type).toLowerCase() === "amendment")
+    && row.amendment_reference == null
+    && (row.evidence_type == null || row.evidence_type === "roll_call_vote")
+    && (row.document_id == null || row.document_id === proof.key)
+    && (row.measure_id == null || row.measure_id === proof.parent)
+    && measureReferenceLabel(row) !== ""
+    && `${measure.congress}${measure.type}${measure.number}` === proof.parent
+    && (row.amendment_id == null || row.amendment_id === proof.key)
+    && (row.stage == null || row.stage === proof.stage);
+}
+
+function sameMember(row, member) {
+  return [row.legislator_id, row.member_id].every((id) => id == null || id === member);
+}
+
+// Only the disposition belongs in operator tooling. Never use caller-supplied copy or URLs.
+export function roleDecision(context, row, kind = "vote") {
+  const member = context?.legislatorId;
+  if (!row || !member || member !== context.evidenceMemberId || !sameMember(row, member)) {
+    return { disposition: "member_conflict" };
+  }
+  const congress = kind === "vote" ? String(row.congress) : String(row.measure_id).slice(0, 3);
+  if (context.scope != null && !["all", congress].includes(String(context.scope))) {
+    return { disposition: "scope_conflict" };
+  }
+  const action = kind === "vote" ? canonicalActionId(row) : row.document_id;
+  const matches = evidence.filter((entry) => entry.member === member && entry.action === action);
+  if (matches.length !== 1) return { disposition: "no_unique_receipt" };
+  const [proof] = matches;
+  if (row.role != null && row.role !== proof.role) return { disposition: "role_conflict" };
+
+  if (kind === "introduction" && proof.stage === "IH") {
+    if (row.stage !== "IH" || row.measure_id !== proof.key || row.date !== proof.date
+        || row.rollcall_number != null || row.vote_date != null || row.roll_call_id != null
+        || row.canonical_action_id != null || row.legislator_id !== member || row.question != null) {
+      return { disposition: "stage_conflict" };
+    }
+    if (row.source_url !== proof.source || row.source_sha256 !== proof.sha256) {
+      return { disposition: "source_conflict" };
+    }
+  } else if (kind === "vote" && proof.stage === "floor") {
+    const projection = row.governed_receipt_projection;
+    const raw = row.raw_evidence;
+    if (!matchesFloor(row, proof) || row.governed_receipt_control
+        || row.interpretation_review_state === "not_yet_in_reviewed_interpretation"
+        || (raw && (!matchesFloor(raw, proof) || !sameMember(raw, member)))
+        || (projection && (projection.canonical_action_id !== action || !sameMember(projection, member)))) {
+      return { disposition: "action_conflict" };
+    }
+    const allowed = (url) => proof.voteSources.includes(url);
+    if (!allowed(row.source_url) || (raw && !allowed(raw.source_url))
+        || (projection && (!Array.isArray(projection.vote_sources) || !projection.vote_sources.length
+          || !projection.vote_sources.every((source) => allowed(source?.url))))) {
+      return { disposition: "source_conflict" };
+    }
+  } else {
+    return { disposition: "stage_conflict" };
+  }
+  return { disposition: "verified", proof };
+}

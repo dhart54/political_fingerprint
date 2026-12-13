@@ -67,6 +67,7 @@ export default function IssueDetail({
           setState({
             status: "ready",
             rows: payload?.evidence || [],
+            evidenceMemberId: payload.legislator_id,
             error: null,
             focusOnArrival: retryAttempt === 0 || restoreRetryFocus.current,
           });
@@ -238,7 +239,7 @@ export default function IssueDetail({
       ) : null}
       {state.status === "ready" && !findingPending && (!cardFinding || cardFindingView === "receipts") ? (
         <ChronologicalActionLedger
-          receiptContext={{ routePath, legislatorId, issue, scope }}
+          receiptContext={{ routePath, legislatorId, issue, scope, evidenceMemberId: state.evidenceMemberId }}
           focusOnArrival={state.focusOnArrival}
           allowFindingArrivalFocus={allowFindingArrivalFocus}
           contactContext={routePath === "/" ? { legislatorId, identity: `${legislatorId}:${issue}:${scope}` } : null}

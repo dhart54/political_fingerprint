@@ -1,0 +1,61 @@
+// Local component check only. Render static HTML, without an API or external navigation.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const babel = require("next/dist/compiled/babel/core");
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+const { chromium } = require("@playwright/test");
+const postcss = require("postcss");
+const tailwind = require("@tailwindcss/postcss");
+
+const load = require.extensions[".js"];
+require.extensions[".js"] = (module, file) => {
+  if (file.includes("/node_modules/")) return load(module, file);
+  const { code } = babel.transformSync(fs.readFileSync(file, "utf8"), {
+    babelrc: false, configFile: false,
+    presets: [[require("next/dist/compiled/babel/preset-env"), { targets: { node: "current" }, modules: "commonjs" }],
+      [require("next/dist/compiled/babel/preset-react"), { runtime: "automatic" }]],
+  });
+  module._compile(code, file);
+};
+const Receipt = require("../components/ActionReceipt.js").default;
+const Line = require("../components/VerifiedRoleLine.js").default;
+const evidence = require("../lib/roleEvidence.mjs").default;
+const { context, row, introduction } = require("./role-fixtures.mjs");
+const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
+const props = { receiptContext: context, row, expanded: true };
+const card = render(Receipt, props);
+const fallback = render(Receipt, { ...props, receiptContext: { ...context, evidenceMemberId: null } });
+assert.equal(card.replace(/<p [^>]*data-verified-role="sponsor".*?<\/p>/, ""), fallback);
+assert.equal(render(Receipt, { ...props, expanded: false }).includes("data-verified-role"), false);
+const other = { ...context, evidenceMemberId: "F000477", legislatorId: "F000477" };
+assert.equal(render(Receipt, { ...props, receiptContext: other }).includes("data-verified-role"), false);
+const introductions = evidence.filter((x) => x.stage === "IH").map((x) => render(Line, {
+  context: { ...context, scope: "119" }, row: introduction(x), kind: "introduction",
+})).join("");
+
+async function check() {
+  const from = path.resolve("app/globals.css");
+  const css = await postcss([tailwind()]).process(fs.readFileSync(from, "utf8"), { from });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 680 }, offline: true });
+    await page.setContent('<meta name="viewport" content="width=device-width"><style>'+css.css+'</style>'+card+introductions);
+    const lines = page.locator("[data-verified-role]");
+    assert.deepEqual(await lines.allTextContents(), [
+      "Sponsor of H.Amdt. 484 · Presented on the House floor (H4835) · Sep 28, 2023",
+      "Sponsor of H.Con.Res. 38 · At House introduction · Jun 17, 2025",
+      "Cosponsor of H.Con.Res. 68 · At House introduction · Jan 7, 2026",
+    ]);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    assert.equal(await lines.evaluateAll((nodes) => nodes.every((n) =>
+      n.scrollWidth <= n.clientWidth && n.offsetHeight > 0 && n.getBoundingClientRect().right <= 320)), true);
+    assert.deepEqual(await lines.locator("a").evaluateAll((links) => links.map((link) => link.href)),
+      evidence.flatMap((x) => [x.source, x.presentation].filter(Boolean)));
+    console.log("320px expanded receipt and two separate IH line fixtures passed");
+  } finally {
+    await browser.close();
+  }
+}
+check().catch((err) => { console.error(err); process.exitCode = 1; });
