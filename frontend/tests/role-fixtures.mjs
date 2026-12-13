@@ -1,5 +1,5 @@
 // Layout fixtures only. No member positions or topic assignments from actual records.
-export const context = { legislatorId: "M001184", evidenceMemberId: "M001184", scope: "118", issue: "TEST_A" };
+export const context = { legislatorId: "leg_thomas_massie", evidenceMemberId: "leg_thomas_massie", memberBioguideId: "M001184", scope: "118", issue: "TEST_A" };
 export const row = {
   canonical_action_id: "house:118:1:497", chamber: "house", session: 1,
   congress: 118, rollcall_number: 497, vote_date: "2023-09-28",
@@ -8,6 +8,6 @@ export const row = {
 };
 
 export function introduction(p) {
-  return { legislator_id: p.member, document_id: p.action, date: p.date, stage: "IH",
+  return { member_bioguide_id: p.member, document_id: p.action, date: p.date, stage: "IH",
     measure_id: p.key, source_url: p.source, source_sha256: p.sha256 };
 }

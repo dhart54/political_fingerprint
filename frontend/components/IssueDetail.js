@@ -17,6 +17,7 @@ export default function IssueDetail({
   fixtureEvidence = null,
   issue,
   legislatorId,
+  memberBioguideId,
   presentation,
   representativeName,
   scope,
@@ -68,6 +69,7 @@ export default function IssueDetail({
             status: "ready",
             rows: payload?.evidence || [],
             evidenceMemberId: payload.legislator_id,
+            evidenceBioguideId: payload.member_bioguide_id,
             error: null,
             focusOnArrival: retryAttempt === 0 || restoreRetryFocus.current,
           });
@@ -239,7 +241,11 @@ export default function IssueDetail({
       ) : null}
       {state.status === "ready" && !findingPending && (!cardFinding || cardFindingView === "receipts") ? (
         <ChronologicalActionLedger
-          receiptContext={{ routePath, legislatorId, issue, scope, evidenceMemberId: state.evidenceMemberId }}
+          receiptContext={{
+            routePath, legislatorId, issue, scope, memberBioguideId,
+            evidenceMemberId: state.evidenceMemberId,
+            evidenceBioguideId: state.evidenceBioguideId,
+          }}
           focusOnArrival={state.focusOnArrival}
           allowFindingArrivalFocus={allowFindingArrivalFocus}
           contactContext={routePath === "/" ? { legislatorId, identity: `${legislatorId}:${issue}:${scope}` } : null}

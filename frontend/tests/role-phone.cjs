@@ -29,7 +29,7 @@ const card = render(Receipt, props);
 const fallback = render(Receipt, { ...props, receiptContext: { ...context, evidenceMemberId: null } });
 assert.equal(card.replace(/<p [^>]*data-verified-role="sponsor".*?<\/p>/, ""), fallback);
 assert.equal(render(Receipt, { ...props, expanded: false }).includes("data-verified-role"), false);
-const other = { ...context, evidenceMemberId: "F000477", legislatorId: "F000477" };
+const other = { ...context, evidenceMemberId: "leg_valerie_p_foushee", legislatorId: "leg_valerie_p_foushee", memberBioguideId: "F000477" };
 assert.equal(render(Receipt, { ...props, receiptContext: other }).includes("data-verified-role"), false);
 const introductions = evidence.filter((x) => x.stage === "IH").map((x) => render(Line, {
   context: { ...context, scope: "119" }, row: introduction(x), kind: "introduction",

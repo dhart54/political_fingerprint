@@ -415,6 +415,7 @@ export default function RepresentativeExperience({
           fixtureEvidence={fixtureData?.evidenceByDomain?.[selectedIssue] || null}
           issue={selectedIssue}
           legislatorId={legislator.id}
+          memberBioguideId={legislator.bioguide_id}
           presentation={selectedPresentation}
           representativeName={legislator.name_display}
           scope={scope}

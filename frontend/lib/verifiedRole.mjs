@@ -27,14 +27,26 @@ function matchesFloor(row, proof) {
     && (row.stage == null || row.stage === proof.stage);
 }
 
-function sameMember(row, member) {
-  return [row.legislator_id, row.member_id].every((id) => id == null || id === member);
+// Same two profile pairs as REVIEW_PROFILES. Keep the server-only module out of the client.
+const profileIds = new Map([
+  ["leg_thomas_massie", "M001184"],
+  ["leg_valerie_p_foushee", "F000477"],
+]);
+
+function sameMember(row, context) {
+  return (row.legislator_id == null || row.legislator_id === context.legislatorId)
+    && [row.member_id, row.member_bioguide_id, row.bioguide_id].every(
+      (id) => id == null || id === context.memberBioguideId,
+    );
 }
 
 // Only the disposition belongs in operator tooling. Never use caller-supplied copy or URLs.
 export function roleDecision(context, row, kind = "vote") {
-  const member = context?.legislatorId;
-  if (!row || !member || member !== context.evidenceMemberId || !sameMember(row, member)) {
+  const member = context?.memberBioguideId;
+  if (!row || !member || member !== profileIds.get(context.legislatorId)
+      || context.legislatorId !== context.evidenceMemberId
+      || (context.evidenceBioguideId != null && context.evidenceBioguideId !== member)
+      || !sameMember(row, context)) {
     return { disposition: "member_conflict" };
   }
   const congress = kind === "vote" ? String(row.congress) : String(row.measure_id).slice(0, 3);
@@ -50,7 +62,7 @@ export function roleDecision(context, row, kind = "vote") {
   if (kind === "introduction" && proof.stage === "IH") {
     if (row.stage !== "IH" || row.measure_id !== proof.key || row.date !== proof.date
         || row.rollcall_number != null || row.vote_date != null || row.roll_call_id != null
-        || row.canonical_action_id != null || row.legislator_id !== member || row.question != null) {
+        || row.canonical_action_id != null || row.member_bioguide_id !== member || row.question != null) {
       return { disposition: "stage_conflict" };
     }
     if (row.source_url !== proof.source || row.source_sha256 !== proof.sha256) {
@@ -61,8 +73,8 @@ export function roleDecision(context, row, kind = "vote") {
     const raw = row.raw_evidence;
     if (!matchesFloor(row, proof) || row.governed_receipt_control
         || row.interpretation_review_state === "not_yet_in_reviewed_interpretation"
-        || (raw && (!matchesFloor(raw, proof) || !sameMember(raw, member)))
-        || (projection && (projection.canonical_action_id !== action || !sameMember(projection, member)))) {
+        || (raw && (!matchesFloor(raw, proof) || !sameMember(raw, context)))
+        || (projection && (projection.canonical_action_id !== action || !sameMember(projection, context)))) {
       return { disposition: "action_conflict" };
     }
     const allowed = (url) => proof.voteSources.includes(url);

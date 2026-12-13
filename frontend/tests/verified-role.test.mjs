@@ -17,12 +17,14 @@ test("exact floor role is topic independent and carries two distinct official so
 });
 
 test("other profile, stale response, missing envelope, conflict and wrong source withhold", () => {
-  for (const changes of [{ evidenceMemberId: undefined }, { legislatorId: "F000477" },
-    { legislatorId: "F000477", evidenceMemberId: "F000477" }, { scope: "119" }]) {
+  for (const changes of [{ evidenceMemberId: undefined }, { memberBioguideId: undefined },
+    { memberBioguideId: "F000477" }, { evidenceBioguideId: "F000477" },
+    { legislatorId: "leg_valerie_p_foushee", evidenceMemberId: "leg_valerie_p_foushee" },
+    { legislatorId: "leg_valerie_p_foushee", evidenceMemberId: "leg_valerie_p_foushee", memberBioguideId: "F000477" }, { scope: "119" }]) {
     assert.equal(roleDecision({ ...context, ...changes }, row).proof, undefined);
   }
   for (const changes of [
-    { stage: "IH" }, { session: 2 }, { chamber: "senate" }, { legislator_id: "F000477" },
+    { stage: "IH" }, { session: 2 }, { chamber: "senate" }, { member_bioguide_id: "F000477" },
     { vote_date: "2023-09-29" }, { question: "On Passage" }, { amendment_id: "118hamdt485" },
     { canonical_action_id: "house:118:1:498" }, { rollcall_number: 498 }, { measure_reference: null },
     { vote_type: "procedural" }, { governed_receipt_control: {} }, { role: "cosponsor" },
@@ -40,7 +42,7 @@ test("only exact IH documents can show introduced roles, never their later votes
     assert.equal(roleDecision(ctx, document).proof, undefined);
     for (const changes of [{ role: "designee" }, { document_id: "119hconres84ih", measure_id: "119hconres84" },
       { source_sha256: null }, { stage: "EH" }, { date: "2025-01-01" }, { vote_date: document.date },
-      { source_url: null }, { legislator_id: "F000477" }]) {
+      { source_url: null }, { member_bioguide_id: "F000477" }]) {
       assert.equal(roleDecision(ctx, { ...document, ...changes }, "introduction").proof, undefined);
     }
   }

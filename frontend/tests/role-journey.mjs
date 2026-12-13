@@ -1,0 +1,137 @@
+// Only run against the isolated Next copy made by the role-card replay.
+import assert from "node:assert/strict";
+import { chromium, expect } from "@playwright/test";
+import { row } from "./role-fixtures.mjs";
+
+const origin = "http://127.0.0.1:3197";
+const api = "http://127.0.0.1:3198";
+const first = { id: "leg_thomas_massie", bioguide_id: "M001184", name_display: "Thomas Massie", chamber: "house", state: "KY" };
+const second = { id: "leg_valerie_p_foushee", bioguide_id: "F000477", name_display: "Valerie Foushee", chamber: "house", state: "NC" };
+const domains = ["JUSTICE_PUBLIC_SAFETY", "HEALTH_SOCIAL"]; // Arbitrary UI test slots only.
+const targets = [
+  "https://www.govinfo.gov/bulkdata/BILLSTATUS/118/hr/BILLSTATUS-118hr4665.xml",
+  "https://www.govinfo.gov/content/pkg/CREC-2023-09-28/html/CREC-2023-09-28-pt2-PgH4826.htm",
+];
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+const context = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true,
+  hasTouch: true, reducedMotion: "reduce", serviceWorkers: "block" });
+const page = await context.newPage();
+const errors = [];
+const visits = [];
+const pending = Promise.withResolvers();
+const release = Promise.withResolvers();
+const timeout = setTimeout(() => {
+  console.error("Native journey timed out");
+  process.exit(1);
+}, 60000);
+page.on("pageerror", (error) => errors.push(error.message));
+await context.route("**/*", async (route) => {
+  const url = new URL(route.request().url());
+  if (url.origin === origin) return route.continue();
+  if (targets.includes(url.href)) {
+    visits.push(url.href);
+    return route.fulfill({ contentType: "text/html", body: "<p>Intercepted official link</p>" });
+  }
+  const reply = (json) => route.fulfill({ json, headers: { "access-control-allow-origin": origin } });
+  if (url.origin === api) {
+    if (url.pathname === "/legislators/search") return reply({ results: [second] });
+    const [, prefix, id, resource, domain, suffix] = url.pathname.split("/");
+    const profile = [first, second].find((p) => p.id === id);
+    if (prefix === "legislators" && profile) {
+      const base = { legislator_id: id, scope: "118" };
+      if (resource === "profile") return reply(profile);
+      if (resource === "editorial-presentations") return reply({ ...base, presentations: [] });
+      if (resource === "positions" && !domain) {
+        return reply({ ...base, positions: domains.map((domain) => ({ domain, total_votes: 2 })) });
+      }
+      if (resource === "positions" && domains.includes(domain) && suffix === "evidence") {
+        const late = profile === first && domain === domains[1];
+        const evidence = [
+          { ...row, action_label: late ? "Delayed fixture" : "Exact fixture" },
+          { ...row, canonical_action_id: "house:118:1:999", rollcall_number: 999,
+            source_url: null, action_label: "Adjacent fixture" },
+        ];
+        if (late) { pending.resolve(); await release.promise; }
+        await reply({ ...base, domain, evidence });
+
+        return;
+      }
+    }
+  }
+  errors.push("Unexpected request " + url.origin + url.pathname);
+  await route.abort();
+});
+
+const exact = page.locator('article[data-canonical-action-id="house:118:1:497"]');
+const adjacent = page.locator('article[data-canonical-action-id="house:118:1:999"]');
+const line = page.locator("[data-verified-role]");
+const toggle = (article) => article.locator(":scope > button").tap();
+const button = (name) => page.getByRole("button", { name });
+try {
+  await page.goto(origin+"/?representative="+first.id+"&issue="+domains[0]+"&scope=118");
+  await expect(exact).toBeVisible({ timeout: 10000 });
+  await toggle(exact);
+  await expect(exact.locator(":scope > button")).toHaveAttribute("aria-expanded", "true");
+  await expect(line).toHaveCount(1);
+  await expect(exact.locator("[data-verified-role]")).toContainText("Sponsor of H.Amdt. 484");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+  for (const [index, target] of targets.entries()) {
+    const link = line.locator("a").nth(index);
+    await expect(link).toHaveAttribute("href", target);
+    const [popup] = await Promise.all([page.waitForEvent("popup"), link.tap()]);
+    await expect(popup).toHaveURL(target);
+    await expect(popup.locator("p")).toHaveText("Intercepted official link");
+    await popup.close();
+  }
+  assert.deepEqual(visits, targets);
+  await toggle(adjacent);
+  await expect(adjacent.locator(":scope > button")).toHaveAttribute("aria-expanded", "true");
+  await expect(line).toHaveCount(0);
+  await toggle(exact);
+  await expect(line).toHaveCount(1);
+  await button(/Browse vote record for Health/).tap();
+  await pending.promise;
+  await expect(line).toHaveCount(0);
+  await button("Switch representative").tap();
+  await page.locator("#pass-a-name").fill("Foushee");
+  await button("Search names").tap();
+  await button(/Select Valerie Foushee/).tap();
+  await expect(page.locator("#representative-name")).toHaveText(second.name_display);
+  // Observe the same issue and action under a different member, even during updates.
+  await page.evaluate(() => {
+    window.roleLeaks = [];
+    new MutationObserver((changes) => {
+      for (const change of changes) {
+        for (const node of change.addedNodes) {
+          if (node.matches?.("[data-verified-role]") || node.querySelector?.("[data-verified-role]")
+              || node.textContent?.includes("Delayed fixture")) window.roleLeaks.push("stale content");
+        }
+      }
+    }).observe(document.body, { subtree: true, childList: true });
+  });
+  await button(/Browse vote record for Health/).tap();
+  await expect(exact).toBeVisible();
+  await toggle(exact);
+  await expect(line).toHaveCount(0);
+  const delayed = page.waitForResponse((response) => response.url() ===
+    api + "/legislators/" + first.id + "/positions/" + domains[1] + "/evidence?scope=118");
+  release.resolve();
+  const response = await delayed;
+  assert.equal(await response.finished(), null);
+  assert.equal((await response.json()).evidence[0].action_label, "Delayed fixture");
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(exact).toContainText("Exact fixture");
+  await expect(exact.locator(":scope > button")).toHaveAttribute("aria-expanded", "true");
+  await expect(line).toHaveCount(0);
+  await expect(page.getByText("Delayed fixture")).toHaveCount(0);
+  assert.deepEqual(await page.evaluate(() => window.roleLeaks), []);
+  assert.deepEqual(errors, []);
+  console.log("360px route, receipt isolation, two intercepted popups, profile switch and late response passed");
+} catch (error) {
+  console.error(errors, (await page.locator("body").innerText()).slice(-600));
+  throw error;
+} finally {
+  release.resolve();
+  clearTimeout(timeout);
+  await browser.close();
+}
