@@ -1,0 +1,279 @@
+UNRELEASED SOURCE CHECKPOINT. Not applied to this branch's app.
+Use exact analyst source through verified initiative and native-source-link checkpoints. Evidence fixtures, source archive and generated reports retained separately.
+Distinct same-title resolutions do not merge. Majority below required override threshold is not successful enactment or independent credit. No public profile, ranking or human acceptance change.
+
+diff --git a/local-preview/coverage-analyst/resolution.py b/local-preview/coverage-analyst/resolution.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/resolution.py
+@@ -0,0 +1,103 @@
++"""Pinned, non-scoring resolution receipts. Offline, one representative at a time."""
++from supplement import enc,digest,require,ET,datetime,html,Counter,NAMES,evidence_keys,shape
++from led import HEAD
++CASES={
++ '202485':('H RES 1065','118hres1065eh','Resolved (1)(F)','use expedited removal authority','2024202','H RES 1210'),
++ '2024176':('H RES 1112','118hres1112eh','Resolved (4)','urges the Biden administration to rescind its open-borders policies','2023214','H RES 363'),
++ '2023253':('H J RES 42','118hjres42enr','Sole resolving clause','Comprehensive Policing and Justice Reform Amendment Act of 2022 (D.C. Act 24-781)','2023187','H J RES 27')}
++Q='On Agreeing to the Resolution'
++V='Passage, Objections of the President To The Contrary Notwithstanding'
++def fname(i):return 'roll'+i[4:].zfill(3)+'.xml'
++def make(m,files):
++ entries=[]
++ for i,(_,v,loc,anchor,c,_) in CASES.items():
++  bill=v.removesuffix('eh').removesuffix('enr')
++  x=dict(roll=i,version=v,mode='resolution',locator=loc,anchor=anchor,clerk=files[fname(i)],status=files['BILLSTATUS-'+bill+'.xml'],text=files['BILLS-'+v+'.htm'],control=files[fname(c)])
++  if i=='2023253':x.update(prior_clerk=files['roll188.xml'],prior_text=files['BILLS-118hjres42eh.htm'])
++  entries.append(x)
++ return dict(schema='pf-supplement/4',source_parent=HEAD[m],member=m,entries=entries)
++def clerk(x,m,i,bill,raw,control=False):
++ r=ET.fromstring(raw);md=r.find('vote-metadata').findtext
++ n=md('rollcall-num');session='1' if i.startswith('2023') else '2'
++ day=datetime.strptime(md('action-date'),'%d-%b-%Y').date().isoformat()
++ require(x['member']==m and x['roll']==i==day[:4]+n and x['key']=='118-'+session+':'+n,'foreign key')
++ require(md('congress')=='118' and md('session')[0]==session and md('legis-num')==bill and md('vote-question')==x['question'],'wrong motion')
++ require((md('chamber'),md('committee')) in [('U.S. House of Representatives',None),(None,'U.S. House of Representatives')],'wrong House')
++ require(x['xml']=='https://clerk.house.gov/evs/'+i[:4]+'/'+fname(i) and x['vote']=='https://clerk.house.gov/Votes/'+i and digest(raw)==x.get('xml_sha',x.get('vote_sha')),'wrong Clerk receipt')
++ if control:
++  require(x['state']=='unjoined' and x['measure']==bill,'control drift')
++  return
++ [z]=[z for z in r.findall('vote-data/recorded-vote') if z.find('legislator').get('name-id')==m]
++ who=z.find('legislator');mark=z.findtext('vote')
++ require(who.get('role')=='legislator' and who.get('sort-field')==NAMES[m].split()[-1] and mark in ('Yea','Nay','Present','Not Voting'),'identity')
++ if i=='2023253':
++  require(md('vote-type')=='2/3 YEA-AND-NAY' and md('vote-result')=='Failed' and md('vote-question')==V,'not a failed override')
++  counts=tuple(int(md('vote-totals/totals-by-vote/'+tag)) for tag in ['yea-total','nay-total'])
++  require(counts==(233,197) and counts[0]>counts[1] and 3*counts[0]<2*sum(counts),'wrong threshold')
++ else:require(md('vote-result')=='Passed' and md('vote-question')==('On Passage' if i=='2023188' else Q),'unexpected motion')
++ return day,mark,md('vote-result')
++def action(b,x,day,stem):
++ [a]=[a for a in b.findall('actions/item') if a.findtext('sourceSystem/code')=='2' and a.findtext('actionDate')==day and a.findtext('recordedVotes/recordedVote/url')==x['xml']]
++ [rv]=a.findall('recordedVotes/recordedVote')
++ require(a.findtext('text').startswith(stem) and [rv.findtext(k) for k in ['congress','sessionNumber','chamber','rollNumber']]==['118',x['key'][4],'House',x['roll'][4:]],'wrong action')
++def printed(b,v,day,body,header):
++ label='Engrossed in House' if v.endswith('eh') else 'Enrolled Bill'
++ [z]=[z for z in b.findall('textVersions/item') if z.findtext('type')==label and any('/BILLS-'+v+'/' in u.text for u in z.findall('formats/item/url'))]
++ require(header in body[:200] and (z.findtext('date')[:10]==day if day else v.endswith('enr')),'print mismatch')
++def norm(raw):return ' '.join(html.unescape(raw.decode()).split())
++def receipt(model,a,files):
++ i=a['roll'];m=model['member'];rows=model['rows'];x=rows[i];bill,v,loc,anchor,c,ctrl=CASES[i]
++ require(x['state']=='unjoined' and x['stage_queue']=='topic-signal-pending' and x['measure']==bill,'already reviewed or wrong queue')
++ require((a['version'],a['locator'],a['anchor'],a['mode'])==(v,loc,anchor,'resolution'),'locator or print drift')
++ clerk(rows[c],m,c,ctrl,files[a['control']],True)
++ day,mark,result=clerk(x,m,i,bill,files[a['clerk']]);require(day<=model['cutoff'],'future')
++ b=ET.fromstring(files[a['status']]).find('bill')
++ num=bill.split()[-1];typ=bill.replace(' ','')[:-len(num)]
++ require([b.findtext(k) for k in ['congress','type','number']]==['118',typ,num],'wrong status')
++ code='118'+typ.lower()+num;body=norm(files[a['text']]);extra={}
++ if typ=='HRES':
++  action(b,x,day,'On agreeing to the resolution Agreed')
++  printed(b,v,day,body,'[H. Res. '+num+' Engrossed in House (EH)]')
++  t=datetime.fromisoformat(day)
++  require(f'In the House of Representatives, U. S., {t:%B} {t.day}, {t.year}.' in body,'wrong date')
++  [_,op]=body.split('Resolved, That the House of Representatives-- ')
++  if num=='1065':
++   require('(F) '+anchor+'; and (G)' in op.split('(2)')[0] and '(3) urges the Biden Administration to immediately begin using such authorities.' in op,'wrong clause')
++   detail='Lists claimed executive authorities including expedited removal and urges their use. H.Res. 1112 has the same title but different wording.'
++  else:
++   require('(4) '+anchor+'; and (5)' in op and '(1) affirms the Biden administration has taken executive actions' in op,'wrong clause')
++   detail='Attributes responsibility to the administration and urges rescission of policies. H.Res. 1065 has the same title but different wording.'
++  kind='House statement';scope='Nonbinding House resolution. '+detail+' The mark covers the statement as a whole, not a separate vote on any policy or a change in law.'
++ else:
++  action(b,x,day,'On passage, the objections of the President to the contrary notwithstanding Failed')
++  printed(b,v,None,body,'[H.J. Res. 42 Enrolled Bill (ENR)]')
++  old=rows['2023188'];d,y,r=clerk(old,m,'2023188',bill,files[a['prior_clerk']])
++  require((d,y,r,old['measure'],old['version'],old['text_sha'])==(old['day'],old['mark'],old['result'],code,code+'eh',a['prior_text']),'first passage conflict')
++  action(b,old,d,'On passage Passed')
++  early=norm(files[a['prior_text']]);printed(b,code+'eh',d,early,'[H.J. Res. 42 Engrossed in House (EH)]')
++  dates=[]
++  for s in ['Presented to President.','Vetoed by President.']:
++   [date]=[z.findtext('actionDate') for z in b.findall('actions/item') if z.findtext('sourceSystem/code')=='2' and z.findtext('text')==s]
++   dates.append(date)
++  require(d<dates[0]<dates[1]<day,'no veto chain')
++  [_,before]=early.split('Resolved by the Senate and House');[_,after]=body.split('Resolved by the Senate and House')
++  clause=before.split(' Passed the House')[0]
++  require(clause==after.split(' Speaker of the House')[0] and anchor in clause and 'Congress disapproves' in clause,'operative words changed')
++  kind='Veto override';scope=f'House passage 2023188: {y}. This later vote concerned the same disapproval of the D.C. policing act. The override failed: 233–197 was a majority but below two-thirds. Not a new policy or enactment.'
++  extra=dict(original_motion={k:old[k] for k in ('vote','text','mark','roll','version','text_sha','vote_sha')})
++ return {k:x[k] for k in ('member','roll','key','question','vote','xml','title')}|dict(day=day,measure=code,version=v,mark=mark,result=result,text=f'https://www.govinfo.gov/content/pkg/BILLS-{v}/html/BILLS-{v}.htm',text_sha=a['text'],vote_sha=a['clerk'],status_sha=a['status'],status_url=f'https://www.govinfo.gov/bulkdata/BILLSTATUS/118/{typ.lower()}/BILLSTATUS-{code}.xml',locator=loc,kind=kind,direct_weight=0,state='reviewed-not-linked',lane='resolution-context-only',scope=scope,anchor=anchor)|extra
++def apply_batch(model,pin,manifest,files):
++ m=model['member'];shape(manifest,'schema source_parent member entries')
++ require(manifest['schema']=='pf-supplement/4' and pin==manifest['source_parent']==HEAD[m] and m==manifest['member'],'foreign or stale')
++ items=manifest['entries']
++ require([a['roll']for a in items]==list(CASES),'wrong selection, order or duplicate')
++ for a in items:
++  require(a['mode']=='resolution','mixed proof')
++  shape(a,'roll mode version locator anchor '+' '.join(evidence_keys(a)))
++ require(set(files)=={a[k] for a in items for k in evidence_keys(a)} and all(digest(b)==h for h,b in files.items()),'unbound or changed bytes')
++ rows=model['rows'].copy();history=model['history'][:]
++ require(rows['202485']['title']==rows['2024176']['title'],'pair changed')
++ for a in items:
++  x=receipt(model,a,files);rows[x['roll']]=x
++  history.append(dict(mode='resolution',before='unjoined',after=x['state'])|{k:x[k] for k in ['roll','mark','version','locator','vote','text','anchor']})
++ return model|dict(rows=rows,states=Counter(x['state']for x in rows.values()),edition='resolution stages · no new policy credit',history=history)
+diff --git a/local-preview/coverage-analyst/test_resolution.py b/local-preview/coverage-analyst/test_resolution.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/test_resolution.py
+@@ -0,0 +1,60 @@
++from test_initiative import prior,PIN4,D,command
++from resolution import *
++from supplement import run,parse,Path
++from copy import deepcopy
++import tempfile,unittest
++PIN5={'F000477':'9b751e4d8a29b5464ced97228397cf31a2521f70d2d9f7b1d3b35f70e46d6a43','M001184':'7da2f9fece972e01b1a81bdc19e6e2491cae2dec97d1e2f1aa3ad04020b95a2d'}
++def base(db,m):
++ h,_=prior(db,m)
++ step=command(db,m,h,'--ingest',str(D/(m+'.initiative.json')),'--expected',PIN4[m])
++ assert step['head']==HEAD[m]
++ return run(db,m,HEAD[m])[0]
++def packet(m):
++ raw=(D/(m+'.resolution.json')).read_bytes()
++ require(digest(raw)==PIN5[m],'changed request')
++ x=parse(raw)
++ return x,{h:(D/'blobs'/h).read_bytes() for a in x['entries']for k in evidence_keys(a)for h in [a[k]]}
++def complete(db,m,out):
++ step=command(db,m,HEAD[m],'--ingest',str(D/(m+'.resolution.json')),'--expected',PIN5[m])
++ assert step==command(db,m,step['head'],'--html',str(out))
++ return run(db,m,step['head'])
++class Checks(unittest.TestCase):
++ @classmethod
++ def setUpClass(c):
++  c.tmp=tempfile.TemporaryDirectory();c.db=Path(c.tmp.name)/'review.db'
++  c.old={m:base(c.db,m)for m in HEAD}
++ @classmethod
++ def tearDownClass(c):c.tmp.cleanup()
++ def test_replay(self):
++  for m in HEAD:
++   old=self.old[m];new,h=complete(self.db,m,Path(self.tmp.name)/(m+'.html'))
++   print(m,h,new['states'])
++   self.assertEqual([k for k in old['rows'] if old['rows'][k]!=new['rows'][k]],sorted(CASES,key=list(old['rows']).index))
++   self.assertEqual(new['states']['unjoined'],1692)
++   self.assertEqual(new['states']['hold'],3)
++   self.assertEqual(sum(new['states'].values()),1949)
++   for i in CASES:
++    x=new['rows'][i]
++    self.assertEqual(x['mark'],'Nay' if m=='F000477' else 'Yea')
++    self.assertEqual(x['direct_weight'],0)
++    self.assertEqual(x['state'],'reviewed-not-linked')
++   obj,files=packet(m)
++   with self.assertRaises(ValueError):run(self.db,m,h,(enc(obj),PIN5[m],files))
++   self.assertEqual(run(self.db,m,h),(new,h))
++ def test_mutations(self):
++  for m in HEAD:
++   obj,files=packet(m);prior=self.old[m]
++   for key in ('clerk','text','status','control','locator','version','anchor'):
++    x=deepcopy(obj);a,b,_=x['entries'];a[key],b[key]=b[key],a[key]
++    with self.subTest(key=key),self.assertRaises(ValueError):apply_batch(prior,HEAD[m],x,files)
++   for key in ['clerk','text']:
++    x=deepcopy(obj);a=x['entries'][-1];a[key],a['prior_'+key]=a['prior_'+key],a[key]
++    with self.assertRaises(ValueError):apply_batch(prior,HEAD[m],x,files)
++   for key,value in [('member','foreign'),('source_parent','stale'),('entries',obj['entries'][:1]*3)]:
++    with self.assertRaises(ValueError):apply_batch(prior,HEAD[m],obj|{key:value},files)
++   altered=deepcopy(prior);altered['rows']['2023188']['mark']='Present'
++   with self.assertRaises(ValueError):apply_batch(altered,HEAD[m],obj,files)
++   for old,new,key in [(b'Vetoed by President.',b'Never vetoed.', 'status'),(b'D.C. Act 24-781',b'D.C. Act 24-782','text')]:
++    x=deepcopy(obj);p=files.copy();a=x['entries'][-1];blob=p.pop(a[key]);raw=blob.replace(old,new)
++    self.assertNotEqual(blob,raw);a[key]=digest(raw);p[a[key]]=raw
++    with self.assertRaises(ValueError):apply_batch(prior,HEAD[m],x,p)
+diff --git a/local-preview/coverage-analyst/browser_resolution.py b/local-preview/coverage-analyst/browser_resolution.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/browser_resolution.py
+@@ -0,0 +1,41 @@
++"""Read back the independent journal and exercise the new actions with all network aborted."""
++from playwright.sync_api import sync_playwright
++from test_resolution import *
++import os
++with tempfile.TemporaryDirectory() as td,sync_playwright() as p:
++ b=p.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox'])
++ db=Path(td)/'review.db'
++ for m in HEAD:
++  base(db,m);f=Path(td)/(m+'.html');model,h=complete(db,m,f)
++  for width in [390,1440]:
++   ctx=b.new_context(viewport={'width':width,'height':844})
++   hits=[];errors=[]
++   ctx.route('https://**',lambda r:r.abort())
++   ctx.on('request',lambda r:hits.append(r.url) if r.url.startswith('https:') else None)
++   q=ctx.new_page();q.on('pageerror',lambda e:errors.append(str(e)))
++   q.set_default_timeout(3500);q.goto(f.as_uri())
++   pane=q.locator('#pane')
++   assert q.locator('h1').inner_text()==NAMES[m] and not hits
++   for category,count in [('House statement',2),('Veto override',1)]:
++    q.locator('#kind').select_option(category);assert q.locator('#rows button').count()==count
++    q.locator('#clear').click()
++   for i in CASES:
++    x=model['rows'][i];q.locator('#q').fill(i)
++    assert q.locator('#rows button').count()==1
++    q.locator('#rows button').first.click()
++    text=pane.inner_text()
++    assert x['locator'] in text and x['version'] in text and x['scope'] in text
++    assert 'Recorded mark: '+x['mark'] in text and ('below two-thirds' if i=='2023253' else 'Nonbinding House resolution') in text
++    links=[('Voted text',x['text']),('Clerk vote',x['vote']),('Bill status',x['status_url']),('Clerk XML',x['xml'])]
++    if i=='2023253':
++     links.extend([('First House passage','https://clerk.house.gov/Votes/2023188'),('First House text','https://www.govinfo.gov/content/pkg/BILLS-118hjres42eh/html/BILLS-118hjres42eh.htm')])
++    assert pane.locator('a').count()==len(links)
++    for name,url in links:
++     a=pane.get_by_role('link',name=name,exact=True)
++     assert a.get_attribute('href')==url
++     with ctx.expect_event('request',predicate=lambda r:r.url==url):a.click(no_wait_after=True)
++    assert q.evaluate('document.documentElement.scrollWidth<=innerWidth')
++   assert not errors and len(hits)==14
++   print(m,width,h,len(hits),digest(f.read_bytes()),flush=True)
++   ctx.close()
++ b.close()
+diff --git a/local-preview/coverage-analyst/export_resolution.py b/local-preview/coverage-analyst/export_resolution.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/export_resolution.py
+@@ -0,0 +1,16 @@
++"""One-command offline export from independently pinned inputs. Output path must be fresh."""
++from test_resolution import *
++import sys
++TARGET={'F000477':'eec2d6ccb9e7b14389adf2d2c1d1653f6416d13b88686be03e362a8c17b801a1','M001184':'ee5424adc80e1101cff548d6690f41233c72417378dc90d76698a2921ee86501'}
++def export(m,out):
++ require(m in TARGET,'member');out.mkdir();db=out/'review.db';base(db,m)
++ model,h=complete(db,m,out/'review.html')
++ require(TARGET[m]==h,'unexpected head')
++ rows=model['rows'];queue=[x for x in rows.values() if x['state'] in {'hold','unjoined'}]
++ queue.sort(key=lambda x:(x['state']!='hold',x.get('priority',x.get('queue_priority',99)),x['key']))
++ require(len(queue)==1695 and len(rows)==1949 and all(x['member']==m for x in rows.values()),'unexpected coverage')
++ (out/'pending.ndjson').write_bytes(b''.join(enc(x)+b'\n'for x in queue))
++ report=dict(member=m,head=h,source_parent=HEAD[m],manifest=PIN5[m],states=model['states'],actions=[rows[i]for i in CASES],controls=[dict(roll=c,xml=rows[c]['xml'],xml_sha=rows[c]['xml_sha'],state=rows[c]['state']) for *_,c,_ in CASES.values()],credit=0)
++ (out/'resolution.json').write_bytes(enc(report))
++ print(m,h,model['states'],digest(enc(report)),digest((out/'pending.ndjson').read_bytes()))
++if __name__=='__main__':export(sys.argv[1],Path(sys.argv[2]))
+diff --git a/local-preview/coverage-analyst/supplement.py b/local-preview/coverage-analyst/supplement.py
+--- a/local-preview/coverage-analyst/supplement.py
++++ b/local-preview/coverage-analyst/supplement.py
+@@ -15,6 +15,7 @@
+  require(type(x) is dict and set(x)==set(fields.split()),'extra or missing fields')
+ 
+ def evidence_keys(entry):
++ if entry.get('mode')=='resolution':return ('clerk','status','text','control','prior_clerk','prior_text') if entry['roll']=='2023253' else ('clerk','status','text','control')
+  return ('clerk','status','text','earlier') if entry.get('mode')=='concurrence' else ('clerk','status','text')
+ 
+ def check_statement(entry,directory):
+@@ -107,6 +108,9 @@
+    kind='Package context',direct_weight=0,state='reviewed-not-linked',lane='package-context-only',scope='Context only. The recorded mark covers the whole motion, not this individual provision.',anchor=a['anchor']) | stage_data
+ 
+ def project(model,pin,manifest,blobs):
++ if manifest.get('schema')=='pf-supplement/4':
++  from resolution import apply_batch
++  return apply_batch(model,pin,manifest,blobs)
+  m=model['member'];shape(manifest,'schema source_parent member entries')
+  require(manifest['schema'] in ('pf-supplement/1','pf-supplement/2','pf-supplement/3') and manifest['source_parent']==pin and m==manifest['member'],'stale parent or wrong member')
+  items=manifest['entries']
+diff --git a/local-preview/coverage-analyst/readback.py b/local-preview/coverage-analyst/readback.py
+--- a/local-preview/coverage-analyst/readback.py
++++ b/local-preview/coverage-analyst/readback.py
+@@ -54,6 +54,10 @@
+  if(x.display)add(pane,'p','Reader: '+x.display.route+' / '+x.display.step);
+  if(x.display?.precision==='shared-article-no-page-label')add(pane,'p','Shared article; the reader does not name the precise page.').className='flag';
+  const nav=add(pane,'nav','');link(nav,'Clerk vote',x.vote);link(nav,x.kind==='Held'?'Held source':'Voted text',x.alternate||x.text);link(nav,'Bill status',x.status_url);link(nav,'Clerk XML',x.xml);
++ if(x.original_motion){
++  link(nav,'First House passage',x.original_motion.vote);
++  link(nav,'First House text',x.original_motion.text);
++ }
+  if(x.prior_text){
+   link(nav,'Earlier House text',x.prior_text);
+   add(pane,'p','Senate amendments adopted: '+x.adopted.join(', ')+'. '+x.exclusion);
