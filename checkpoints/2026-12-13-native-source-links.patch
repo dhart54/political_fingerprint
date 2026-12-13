@@ -1,0 +1,216 @@
+UNRELEASED SOURCE CHECKPOINT. Not applied to this branch's app.
+Requires the exact disposable overview and analyst source baseline through 0b98cc90b9b60bafb27d075def4232b56adbbde0. Original evidence inputs and generated HTML are retained separately.
+Expose direct role-bound evidence links and their exact locators within the phone viewport. Separate proposed terms, sponsor/referral, committee voice action and later personal whole-bill vote. No new action credit, profile rank, publication or human quality gate claim.
+
+diff --git a/local-preview/coverage-analyst/native.py b/local-preview/coverage-analyst/native.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/native.py
+@@ -0,0 +1,78 @@
++"""Apply a bounded private source receipt layer to the pinned reader. Offline only."""
++from bridge import D,PINS,inner,csp,need,digest
++import sys,tempfile,json
++from pathlib import Path
++sys.path.insert(0,str(D/'led'))
++from led import HEAD,run,build,proposals,committee
++CURRENT='2fde073a0cd1bb3c5afc3baa7d1f5fba8eb123b7182f9bcddf72ea803bb5a7cf'
++def evidence(model):
++ m=model['member'];need(digest(build(model).encode())==PINS[m][1],'member or claim mismatch')
++ if m=='F000477':
++  by={}
++  for _,_,x in proposals(model):
++   code=x['code'];number=code[5:]
++   need(x['role']=='sponsor' and x['locator']=='§2' and x['vote'] is None,'wrong stage')
++   term={'119hr7733':'OB-GYN staffing','119hr6789':'Overdose reversal kits'}[code]
++   by[code+'-ih']=[[f'H.R. {number} §2 · {term}',x['text']],[f'H.R. {number} · Sponsor and referral',x['status_url']]]
++  return by
++ x,y=committee(model)
++ need(x['role']=='offered' and x['package_section']=='118hr2eh:802(9)' and y['roll']=='2023209' and y['mark']=='Nay','wrong vote identity')
++ return {'event':['H.R. 2640 #6 · Adopted by voice',x['docket_url']],
++         'proposal':['H.R. 2640 #6 · Proposed text (PDF)',x['pdf_url']],
++         'package':['H.R. 2 §802(9) · Hiring remedy',y['text']],
++         'vote':['H.R. 2 · Roll 209 · Nay on passage',y['vote']]}
++def proof(db):
++ data={}
++ for m in PINS:
++  model,pin=run(db,m,HEAD[m]);need(model['member']==m and pin==HEAD[m],'wrong member')
++  data[m]=evidence(model)
++ return data
++def one(s,old,new):
++ need(s.count(old)==1,'unknown preimage: '+old[:36])
++ return s.replace(old,new)
++def literals(value):return json.dumps(value,separators=(',',':'),ensure_ascii=False).replace('<',r'\u003c')
++CSS="""
++@media (max-width:520px){
++main:has(#individual-record-example)>header>div{padding-top:8px;padding-bottom:8px;row-gap:6px}
++main:has(#individual-record-example)>div{padding-top:4px}
++main:has(#individual-record-example) section[aria-labelledby="representative-name"]>div{gap:7px}
++section[aria-labelledby="first-view"]{padding-top:9px}
++section[aria-labelledby="first-view"] > :not(:last-child){margin-bottom:8px}
++article[aria-labelledby="individual-record-example"]{padding:12px}
++#individual-record-example{line-height:1.22;font-size:22px;margin-top:6px}
++article[aria-labelledby="individual-record-example"]>p:not(.eyebrow){line-height:1.4;margin-top:6px}
++article[aria-labelledby="individual-record-example"]>ul{margin-top:4px}
++article[aria-labelledby="individual-record-example"]>ul a{display:flex;min-height:44px;font-size:15px}
++}
++"""
++def compile_reader(original,db):
++ need(digest(original)==CURRENT,'wrong portable input')
++ record=proof(db)
++ old=original.decode();js=inner(old,'script');style=inner(old,'style')
++ # Reuse already reviewed actions, not extra member activity rows.
++ js2=one(js,"    const {label,scope}=prisonCare[bill.id];","""    const {scope}=prisonCare[bill.id];
++    const receipt=CONTACT[bill.id];
++    if (!receipt || receipt[0][1]!==bill.text_url) return null;""".replace('CONTACT',literals(record['F000477'])))
++ js2=one(js2,"links:[[bill.bill+' · '+label,bill.text_url]],","links:receipt,")
++ js2=one(js2,"  const {opening,detail}=roleCopy;","""  const {opening,detail}=roleCopy;
++  const receipt=CONTACT;
++  if (!Object.keys(receipt).every(k=>receipt[k][1]===sources[k])) return null;""".replace('CONTACT',literals(record['M001184'])))
++ js2=one(js2,"links:opening.links.map(([label,ref])=>[label,sources[ref]])","links:['event','vote','proposal','package'].map(ref=>receipt[ref])")
++ js2=one(js2,"official_sources:detail.official_sources.map(([label,ref])=>({label,url:sources[ref]}))","official_sources:detail.official_sources.map(([,ref])=>({label:receipt[ref][0],url:receipt[ref][1]}))")
++ doc=old
++ for a,b in [(js,js2),(style,style+CSS)]:
++  doc=one(doc,a,b);doc=one(doc,csp(a),csp(b))
++ need(csp(inner(doc,'script')) in doc and csp(inner(doc,'style')) in doc,'CSP mismatch')
++ return doc.encode()
++def reconstruct(db):
++ from test_initiative import prior,command,PIN4
++ for m in PINS:
++  h,_=prior(db,m)
++  now=command(db,m,h,'--ingest',str(D/'led'/(m+'.initiative.json')),'--expected',PIN4[m])
++  need(now['head']==HEAD[m],'prior drift')
++if __name__=='__main__':
++ with tempfile.TemporaryDirectory() as t:
++  db=Path(t)/'proof.db';reconstruct(db)
++  data=compile_reader((D/'profile.html').read_bytes(),db)
++  with Path(sys.argv[1]).open('xb') as out:out.write(data)
++  print(len(data),digest(data))
+diff --git a/local-preview/coverage-analyst/test_native.py b/local-preview/coverage-analyst/test_native.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/test_native.py
+@@ -0,0 +1,37 @@
++from native import *
++from copy import deepcopy
++import unittest
++OUT='1611da9bbbaf2d5db2a37e724ba801cdb8e69e1672a8efca61030437db0031bc'
++class Native(unittest.TestCase):
++ @classmethod
++ def setUpClass(c):
++  c.tmp=tempfile.TemporaryDirectory();c.db=Path(c.tmp.name)/'new.db';reconstruct(c.db)
++  c.old=(D/'profile.html').read_bytes()
++  c.models={m:run(c.db,m,HEAD[m])[0] for m in PINS}
++ @classmethod
++ def tearDownClass(c):c.tmp.cleanup()
++ def test_identity(self):
++  before=digest(self.db.read_bytes())
++  data=compile_reader(self.old,self.db)
++  self.assertEqual(digest(data),OUT)
++  self.assertEqual(data,(D/'native.html').read_bytes())
++  self.assertEqual(digest(self.db.read_bytes()),before)
++  self.assertEqual(digest(self.old),CURRENT)
++  with self.assertRaises(ValueError):compile_reader(data,self.db)
++ def test_reject(self):
++  for m,changes in [('F000477',dict(role='cosponsor',locator='§3',member='M001184',vote='Nay',status_url='https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr123.xml')),('M001184',dict(event='115788',amendment='8',role='presented',recorded_vote='Aye',member_id='F000477',package_section='118hr2eh:802(8)',docket_url='https://docs.house.gov/Committee/Calendar/ByEvent.aspx?EventID=115788'))]:
++   for key,new in changes.items():
++    model=deepcopy(self.models[m]);x=model['roles'][0];self.assertIn(key,x);x[key]=new
++    with self.subTest(m=m,key=key),self.assertRaises(ValueError):evidence(model)
++ def test_roll(self):
++  for key,new in dict(roll='2023208',mark='Aye',member='F000477',question='On Motion to Recommit',vote='https://clerk.house.gov/Votes/2023208').items():
++   model=deepcopy(self.models['M001184']);y=model['rows'][model['roles'][0]['package_id']];self.assertIn(key,y);y[key]=new
++   with self.subTest(key=key),self.assertRaises(ValueError):evidence(model)
++ def test_receipts_not_extra_actions(self):
++  data=proof(self.db)
++  for m,count in [('F000477',2),('M001184',1)]:
++   self.assertEqual(len(self.models[m]['roles']),count)
++   items=list(data[m].values())
++   if count==2:items=sum(items,[])
++   self.assertEqual(len(set(x[1] for x in items)),4)
++
+diff --git a/local-preview/coverage-analyst/browser_native.py b/local-preview/coverage-analyst/browser_native.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/browser_native.py
+@@ -0,0 +1,82 @@
++"""Compare locked reader before/after offline, binding all new links to official destinations."""
++from native import *
++from playwright.sync_api import sync_playwright
++import os
++from test_native import OUT
++assert digest((D/'native.html').read_bytes())==OUT and digest((D/'profile.html').read_bytes())==CURRENT
++def bill(code):return 'https://www.govinfo.gov/content/pkg/BILLS-'+code+'/html/BILLS-'+code+'.htm'
++F=[]
++for n in ['7733','6789']:
++ F.extend([bill('119hr'+n+'ih'),'https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr'+n+'.xml'])
++M=['https://docs.house.gov/Committee/Calendar/ByEvent.aspx?EventID=115787','https://clerk.house.gov/Votes/2023209','https://docs.house.gov/meetings/JU/JU00/20230419/115787/BILLS-118-HR2640-M001184-Amdt-6.pdf',bill('118hr2eh')]
++O='article[aria-labelledby="individual-record-example"]'
++def compare(selector=''):
++ def html(p):return p.locator('#app').evaluate("""(node,s)=>{const root=node.cloneNode(true);if(s)root.querySelectorAll(s+' a[href^="https:"]').forEach(a=>{const ul=a.closest('ul');if(ul)ul.remove();else a.remove()});return root.innerHTML}""",selector)
++ a,b=map(html,[ref,page])
++ if a!=b:
++  i=next((i for i,(x,y) in enumerate(zip(a,b)) if x!=y),min(len(a),len(b)))
++  raise AssertionError([selector,i,a[i-50:i+120],b[i-50:i+120]])
++def check(s,urls):
++ links=page.locator(s+' a[href^="https:"]').all()
++ actual=[a.get_attribute('href') for a in links]
++ assert sorted(actual)==sorted(urls) and (s!=O or actual==urls),(s,actual)
++ old=[a.get_attribute('href') for a in ref.locator(s+' a[href^="https:"]').all()]
++ assert set(old).issubset(urls) and len(old)==(2 if urls==F else 4),(s,old)
++ start=len(hits)
++ for a,u in zip(links,actual):
++  assert a.is_visible()
++  label=a.inner_text()
++  if urls==F:
++   number='7733' if '7733' in u else '6789'
++   assert number in label and ('Sponsor and referral' if u.endswith('.xml') else '§2') in label
++   if s!=O:assert a.evaluate('a=>a.closest("article").getAttribute("aria-labelledby")')=='source-119hr'+number+'-ih'
++  else:
++   assert ['#6 · Adopted by voice','Roll 209 · Nay on passage','#6 · Proposed text','§802(9)'][M.index(u)] in label
++  if s==O:assert a.bounding_box()['height']>=44
++  with ctx.expect_event('request',predicate=lambda r:r.url==u):a.click(modifiers=['Control'],no_wait_after=True)
++ assert hits[start:]==actual
++ assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
++with sync_playwright() as pw:
++ b=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox'])
++ for w in [390,1440]:
++  ctx=b.new_context(viewport={'width':w,'height':844});ctx.set_default_timeout(3500)
++  hits=[];errors=[]
++  ctx.route('https://**',lambda r:r.abort())
++  ctx.on('request',lambda r:hits.append(r.url) if r.url.startswith('https:') else None)
++  ref=ctx.new_page();page=ctx.new_page()
++  for p,f in [(ref,'profile.html'),(page,'native.html')]:
++   p.on('pageerror',lambda e:errors.append(str(e)))
++   p.goto((D/f).as_uri())
++   p.get_by_role('heading',name='Choose a representative').wait_for()
++  compare()
++  for m,(name,_,_) in PINS.items():
++   urls=F if m=='F000477' else M
++   for p in [ref,page]:
++    p.get_by_role('link',name=name,exact=True).click()
++    p.locator('#first-view').wait_for()
++   compare(O)
++   rects=[p.locator(O+' a').first.bounding_box() for p in [ref,page]]
++   bottoms=[round(r['y']+r['height'],1) for r in rects]
++   print(w,m,'first target bottom',bottoms,flush=True)
++   if w==390:assert bottoms[1]<=844 and bottoms[1]<bottoms[0]
++   assert not page.locator('#led-check').evaluate('el=>el.open')
++   check(O,urls)
++   for label in ['Education','Health','Justice / Public Safety','Immigration']:
++    for p in [ref,page]:
++     p.get_by_role('navigation',name='Choose an issue for this representative').get_by_role('link',name=label,exact=True).click()
++     p.locator('#reviewed-analysis').wait_for()
++    s='#overview-evidence article' if urls==F and label=='Health' else '#member-actions' if urls==M and label=='Immigration' else ''
++    compare(s)
++    if s:check(s,urls)
++    for p in [ref,page]:
++     p.get_by_role('navigation',name='Choose an issue for this representative').get_by_role('link',name='Overview',exact=True).click()
++     p.locator('#first-view').wait_for()
++    compare(O)
++   for p in [ref,page]:
++    p.get_by_role('link',name='Switch representative',exact=True).click()
++    p.get_by_role('heading',name='Choose a representative').wait_for()
++   compare()
++  assert len(hits)==16 and not errors,(hits,errors)
++  print(w,'16 source activations, 8 issue round trips')
++  ctx.close()
++ b.close()
