@@ -62,6 +62,8 @@ export function packageRow(roll) {
 
 export function partRow(roll) {
   const [number, day, session] = {
+    259: [277, "2023-06-14", 1],
+    260: [277, "2023-06-14", 1],
     341: [3935, "2023-07-19", 1],
     287: [3564, "2023-06-23", 1],
     575: [4821, "2023-11-02", 1],
@@ -74,6 +76,6 @@ export function partRow(roll) {
     question: "On Agreeing to the Amendment", action_label: "Part fixture " + roll,
     plain_english_summary: "Original part fixture.",
     source_url: "https://clerk.house.gov/Votes/" + day.slice(0, 4) + roll,
-    final_result: roll === 287 ? "Failed" : "Agreed to",
+    final_result: [259, 260, 287].includes(roll) ? "Failed" : "Agreed to",
   };
 }

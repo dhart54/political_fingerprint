@@ -44,9 +44,31 @@ class Changes(unittest.TestCase):
                 c.nunn({**n, **patch}, p, self.pins[1])
 
     def test_unchanged_denominator(self):
-        self.assertEqual([p['operation'] for p in self.pins], ['delete','insert'])
+        self.assertEqual([p['operation'] for p in self.pins], ['delete','insert','exception'])
         for p in self.pins:
             self.assertEqual(p['stage'], 'before-offer')
             self.assertEqual(p['action'], p['offer']['action'])
             self.assertEqual(p['action'], p['decision']['action'])
             self.assertNotEqual(p['source'], p['decision']['source'])
+
+    def test_rejected_exception(self):
+        g = c.json.loads(c.pinned(c.HERE/'exception.json', c.EXCEPTION))
+        prev = c.parts.crosswalk.previous
+        _, rows, records = prev.load(c.Path(os.environ['INDEX_DIR']))
+        p = records['2023260']
+        pin = prev.verify(next(row for row in rows if row['roll'] == '2023260'), p)
+        self.assertEqual(c.exception(g, p, pin)['version'], '118-6')
+        for patch in [dict(events=g['events'][:-1]), dict(title='Reported H.R. 277'),
+                      dict(base='H.R. 277'), dict(lines5='unrelated'),
+                      dict(wording=g['wording'].replace('not take effect', 'take effect'))]:
+            with self.assertRaises(ValueError):
+                c.exception({**g, **patch}, p, pin)
+        for prior in [records['2023259'], dict(p, offer=p['digest'])]:
+            with self.assertRaises(ValueError):
+                c.exception(g, prior, pin)
+        for field, value in [('text', 'Page 5, strike lines 10 through 21.'),
+                             ('disposition', 'The amendment was agreed to.')]:
+            broken = deepcopy(g)
+            broken['events'][9][field] = value
+            with self.assertRaises(ValueError):
+                c.exception(broken, p, pin)

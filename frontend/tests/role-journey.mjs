@@ -15,6 +15,7 @@ const targets = [
 const changeLinks = [
   "https://www.govinfo.gov/content/pkg/CREC-2024-04-20/pdf/CREC-2024-04-20-house.pdf#page=23",
   "https://www.govinfo.gov/content/pkg/CPRT-118HPRT52887/pdf/CPRT-118HPRT52887.pdf#page=518",
+  "https://www.govinfo.gov/content/pkg/CPRT-118HPRT52431/pdf/CPRT-118HPRT52431.pdf#page=4",
 ];
 const ruleTarget = "https://clerk.house.gov/Votes/2025189";
 const recordTargets = [
@@ -70,6 +71,7 @@ await context.route("**/*", async (route) => {
             source_url: null, action_label: "Adjacent fixture" },
           ...[463, 464, 465].map(accountRow),
           { ...packageRow(297), ...(profile === second ? { en_bloc: null } : {}) },
+          { ...partRow(260), ...(profile === second ? { bill_version: "IH" } : {}) },
           { ...partRow(341), ...(profile === second ? { offer_change: null } : {}) },
           packageRow(361), partRow(287), partRow(575),
           { ...partRow(144), ...(profile === second ? { part: "D" } : {}) },
@@ -133,7 +135,9 @@ try {
   async function checkChange(article, operation, text, target) {
     const comparison = article.locator('[data-offer-change="' + operation + '"]');
     await expect(comparison).toContainText(text);
-    await expect(article).toContainText("This vote alone did not make the proposal law.");
+    await expect(article).toContainText(operation === "exception"
+      ? "This vote left the proposed exception out of the bill."
+      : "This vote alone did not make the proposal law.");
     await expect(article).not.toContainText(/139 noes|191 noes|243 ayes/);
     const link = comparison.getByRole("link");
     await expect(link).toHaveAttribute("href", target);
@@ -153,6 +157,18 @@ try {
   await checkChange(pack(341), "delete", "150 additional hours", changeLinks[1]);
   await expect(pack(341)).toContainText("Committee of the Whole agreed to");
   await expect(pack(341)).not.toContainText("Treasury");
+  await toggle(pack(260));
+  const rejected = pack(260).locator("[data-amendment-stage]");
+  await checkChange(pack(260), "exception", "either chamber took no vote", changeLinks[2]);
+  await expect(rejected).toContainText("Committee of the Whole rejected");
+  await expect(rejected).toContainText("left in place a clause");
+  await expect(rejected).not.toContainText(/simulator|Treasury|Committee of the Whole agreed/);
+  await rejected.locator("summary").tap();
+  await expect(rejected.locator("blockquote")).toContainText("failed to vote on passage");
+  await expect(rejected.locator("details a")).toHaveAttribute("href",
+    "https://www.govinfo.gov/content/pkg/CREC-2023-06-14/pdf/CREC-2023-06-14-house.pdf#page=23");
+  await expect(rejected.getByRole("link", { name: "Congressional Record, H2918–19" })).toHaveAttribute("href",
+    "https://www.govinfo.gov/content/pkg/CREC-2023-06-14/pdf/CREC-2023-06-14-house.pdf#page=30");
   await toggle(pack(287));
   await expect(page.locator("[data-offer-change]")).toHaveCount(0);
   await expect(partDetail).toHaveCount(0);
@@ -236,6 +252,11 @@ try {
   await toggle(pack(341));
   await expect(pack(341)).toContainText("Committee of the Whole agreed to");
   await expect(page.locator("[data-offer-change]")).toHaveCount(0);
+  await toggle(pack(260));
+  await expect(rejected).toContainText("Committee of the Whole rejected");
+  await expect(rejected.locator("summary")).toBeVisible();
+  await expect(page.locator("[data-offer-change]")).toHaveCount(0);
+  console.log("Rejected exception, source anchors and second-profile wrong-version fallback passed");
   console.log("360px before/offer comparisons, exact intercepted anchors and missing proof fallback passed");
   console.log("360px receipt and profile changes, held Clerk conflict and wrong report part passed");
   await toggle(pack(297));

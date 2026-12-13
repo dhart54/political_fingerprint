@@ -45,3 +45,30 @@ test("wrong action, text, version, chronology or absent source never fills from 
     }
   }
 });
+
+test("no-vote exception stays separate from the adjacent offer, the Digest and later law", () => {
+  const row = partRow(260);
+  const pin = offerChange(context, row);
+  const stage = amendmentStage(context, row);
+  assert.equal(pin.operation, "exception");
+  assert.equal(pin.version, "118-6");
+  assert.equal(pin.decision.result, "rejected");
+  assert.match(pin.wording, /shall be deemed not to be approved/);
+  assert.match(pin.offer.text, /failed to vote on passage/);
+  assert.equal(offerChange(context, partRow(259)), null);
+  assert.equal(offerChange(context, partRow(259), pin), null);
+  const neighbor = amendmentStage(context, partRow(259));
+  for (const patch of [
+    { source: "" }, { stage: "enacted" }, { parent: "118hr21" }, { version: "RH" },
+    { offer: neighbor.offer }, { decision: neighbor.decision }, { chronology: "" },
+    { wording: pin.wording.replaceAll("not take effect", "take effect") },
+    { offer: { ...pin.offer, text: "Congress does not pass a joint resolution" } },
+    { decision: { ...pin.decision, result: "agreed to" } },
+  ]) {
+    const input = { ...row, offer_change: { ...pin, ...patch } };
+    assert.equal(offerChange(context, input), null);
+    assert.equal(amendmentStage(context, input), stage);
+  }
+  assert.equal(offerChange(context, { ...row, final_result: "Passed" }), null);
+  assert.equal(offerChange(context, { ...row, measure_id: "118hr21" }), null);
+});

@@ -85,24 +85,34 @@ function PackageDetail({ group, later }) {
   );
 }
 
+const comparisons = {
+  "house:118:1:341": {
+    operation: "delete",
+    bill: "Section 546 would let qualifying airline pilot applicants count up to 150 additional hours in an approved full-flight simulator training course toward required experience.",
+    label: "Proposed deletion",
+    edit: "Remove section 546, including that extra simulator credit, and renumber the next section.",
+  },
+  "house:118:2:144": {
+    operation: "insert",
+    bill: "Section 3 called for the President to report on certain Iranian officials’ assets within 180 days of enactment and every two years after that, with exceptions.",
+    label: "Proposed addition",
+    edit: "Also require Treasury to report to Congress and brief committees within 30 days of enactment on certain blocked assets worth more than $5 million each and on Iran sanctions licenses and exemptions.",
+  },
+  "house:118:1:260": {
+    operation: "exception",
+    bill: "A major federal rule would generally need a joint resolution of approval enacted before it could take effect.",
+    label: "Proposed exception",
+    edit: "Let the rule take effect if either chamber took no vote on approval by the bill’s deadline of 70 session or legislative days. The amendment left in place a clause saying the rule could not take effect without approval by that deadline.",
+  },
+};
+
 function ChangeDetail({ change }) {
-  if (!change) return null;
-  const deletion = change.operation === "delete";
-  if (!deletion && change.operation !== "insert") return null;
+  const copy = comparisons[change?.action];
+  if (!copy || copy.operation !== change.operation) return null;
   return (
     <div data-offer-change={change.operation} className="my-2 space-y-1">
-      <p>
-        <strong>In the bill</strong>{" "}
-        {deletion
-          ? "Section 546 would let qualifying airline pilot applicants count up to 150 additional hours in an approved full-flight simulator training course toward required experience."
-          : "Section 3 called for the President to report on certain Iranian officials’ assets within 180 days of enactment and every two years after that, with exceptions."}
-      </p>
-      <p>
-        <strong>{deletion ? "Proposed deletion" : "Proposed addition"}</strong>{" "}
-        {deletion
-          ? "Remove section 546, including that extra simulator credit, and renumber the next section."
-          : "Also require Treasury to report to Congress and brief committees within 30 days of enactment on certain blocked assets worth more than $5 million each and on Iran sanctions licenses and exemptions."}
-      </p>
+      <p><strong>In the bill</strong>{" "}{copy.bill}</p>
+      <p><strong>{copy.label}</strong>{" "}{copy.edit}</p>
       <p>
         <a className="source-link" href={change.source} target="_blank" rel="noreferrer">
           {change.locator}
@@ -147,7 +157,9 @@ export default function AmendmentStageDetail({ context, row }) {
           The Committee of the Whole {decision.result} the amendment in a recorded vote on{" "}
           <time dateTime={recorded}>{date.format(new Date(recorded))}</time>.{" "}
           <RecordLink field={decision} />
-          {change && " This vote alone did not make the proposal law."}
+          {change && (decision.result === "rejected"
+            ? " This vote left the proposed exception out of the bill."
+            : " This vote alone did not make the proposal law.")}
         </p>
       )}
       {offer && (

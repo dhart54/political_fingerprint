@@ -1,4 +1,4 @@
-"""Two at-offer comparisons. Do not derive a later bill or legal effect."""
+"""At-offer comparisons. Do not derive a later bill or legal effect."""
 from pathlib import Path
 import json
 import re
@@ -84,6 +84,48 @@ def nunn(n, source, pin):
                 stageSource=source['baseSource'], preceding=n['priorSource'])
 
 
+EXCEPTION = 'b5901b9d3ac3c4f8a77a1eddc497d52af5c97bee5f9c7abc34a46df68930f5a1'
+
+
+def exception(g, source, pin):
+    require(pin['action'] == 'house:118:1:260' and pin['parent'] == '118hr277'
+            and pin['printed'] == '11' and pin['part'] == 'A' and pin['report'] == '118-108'
+            and pin['decision']['result'] == 'rejected' and pin['decision']['stage'] == 'recorded'
+            and g['clerk'] == source['clerk'] and g['header'][:5] == source['header']
+            and g['header'][5:] == ['Aye: 213', 'No: 221', 'present: 0', 'not voting: 5']
+            and 'ayes 213, noes 221, not voting 5' in source['tally'], 'rejected roll')
+    require('RULES COMMITTEE PRINT 118–6 TEXT OF H.R. 277' in g['title']
+            and 'Print 118–6 shall be considered as adopted' in g['base']
+            and 'part A of House Report 118–108' in g['order']
+            and '§ 801. Congressional review' in g['section']
+            and '21 a joint resolution of approval described in section 802 or' in g['lines4']
+            and '23 resolution of approval described in section 802' in g['lines4']
+            and '10 ‘‘(b)(1) A major rule shall not take effect' in g['lines5']
+            and '21 not take effect.' in g['lines5'], 'numbered base')
+    require([e['number'] for e in g['events']] == list(range(1, 11)), 'preceding order')
+    for e in g['events']:
+        i = e['number']
+        end = 'will be postponed.' if i in (4, 9, 10) else 'The amendment was agreed to.'
+        require(e['designation'].startswith(f'AMENDMENT NO. {i} OFFERED')
+                and e['disposition'].endswith(end), 'prior disposition')
+        # The one earlier page 4 insertion follows line 7, outside (a)(3).
+        pages = re.findall(r'\bPage (\d+)', e['text'])
+        require('5' not in pages and ('4' not in pages or
+                (i == 6 and pages == ['4'] and e['text'].startswith('Page 4, insert after line 7 '))),
+                'overlapping instruction')
+    require('§ 808.' in g['events'][7]['text'] and source['designation'].startswith(g['next'])
+            and 'failure to vote' in source['offer'] and 'failed to vote on passage' in source['offer']
+            and source['offer'] == source['printed'] == pin['offer']['text']
+            and 'insert after line 21' in source['offer'] and '70 session days or legislative days' in source['offer']
+            and 'not pass a joint resolution' in source['digest'], 'offer versus digest')
+    require('shall be deemed not to be approved and such rule shall not take effect' in g['wording']
+            and 'one 90-calendar-day period' in g['wording'] and '‘‘(b)(1)' in g['wording'],
+            'retain deadline and temporary exception')
+    return dict(operation='exception', version='118-6', source=g['print'],
+                locator='Proposed § 801, pp. 4–5', wording=g['wording'],
+                stageSource=g['source'], preceding=g['orderSource'])
+
+
 def build(directory, extracts=None):
     require(parts.run(directory)['matched'] == 49, 'prior coverage')
     cross = parts.crosswalk
@@ -97,9 +139,14 @@ def build(directory, extracts=None):
     require(n and n['decision']['result'] == 'agreed to', 'Nunn decision')
     e = json.loads(pinned(HERE/'evidence.json', DIGEST))
     changes = [faa(e['faa'], proof['2023341'], f, extracts), nunn(e['nunn'], records['2024144'], n)]
+    _, rows, packets = cross.previous.load(directory)
+    row = next(r for r in rows if r['roll'] == '2023260')
+    g = cross.previous.verify(row, packets['2023260'])
+    e['green'] = json.loads(pinned(HERE/'exception.json', EXCEPTION))
+    changes.append(exception(e['green'], packets['2023260'], g))
     return [dict(action=p['action'], parent=p['parent'], at=p['offer']['date'], stage='before-offer',
                  chronology=fingerprint(e[k]), offer=p['offer'], decision=p['decision'], **change)
-            for k, p, change in zip(['faa','nunn'], [f,n], changes)]
+            for k, p, change in zip(['faa','nunn','green'], [f,n,g], changes, strict=True)]
 
 
 if __name__ == '__main__':
