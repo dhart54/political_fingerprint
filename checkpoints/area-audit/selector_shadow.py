@@ -105,8 +105,8 @@ def shadow(owner, partitions):
                 reason = 'direct review unverified'
             elif k == 'mock-voice':
                 reason = 'procedure only'
-            elif v['relevance'] == 'context only':
-                reason = 'context only'
+            elif v['relevance'] in ('context only', 'known irrelevant'):
+                reason = v['relevance']
             else:
                 reason = 'direct review verified'
         trace[k] = dict(before=before[k], after=reason)

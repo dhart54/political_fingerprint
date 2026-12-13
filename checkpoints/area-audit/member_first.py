@@ -134,6 +134,8 @@ def admit(owner, edition, bindings, reviews, trust):
                 state = 'eligible'
                 episodes.add(action.episode)
                 families.setdefault((action.episode, action.family, action.role), []).append(key)
+            elif r.relevance == 'irrelevant':
+                state = 'known irrelevant'
             elif r.relevance == 'context':
                 state = 'context only'
         variants[key] = dict(action=asdict(action), available='verified' if available else 'unknown',
