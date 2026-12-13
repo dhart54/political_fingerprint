@@ -1,3 +1,4 @@
+import partA from "./partAOffer.mjs";
 import overnight from "./overnightOffers.mjs";
 import changes from "./offerChanges.mjs";
 import reportParts from "./reportParts.mjs";
@@ -144,6 +145,16 @@ function individualDetail(context, row, pin, packet) {
     if (!item) continue;
     // A matching outer roll cannot repair a different question inside the receipt.
     const vote = item.vote_context;
+    if (pin === partA && [item, vote].some(d => d && (
+      (d.measure_id != null && d.measure_id !== pin.parent)
+      || (d.measure_reference != null && (d.measure_reference.congress !== 119
+        || d.measure_reference.type !== "hr" || String(d.measure_reference.number) !== "2988"))
+      || (d.stage != null && d.stage !== pin.stage)
+      || d.bill_version != null || d.base_source != null
+      || (d.question != null && d.question !== pin.question)
+      || (d.congress != null && d.congress !== 119)
+      || (d.session != null && String(d.session) !== "2")
+    ))) return null;
     if (vote != null && (typeof vote !== "object" || Array.isArray(vote)
         || (vote.canonical_action_id != null && vote.canonical_action_id !== pin.action)
         || (vote.rollcall_number != null && vote.rollcall_number !== row.rollcall_number)
@@ -184,6 +195,7 @@ export function amendmentStage(context, row, available) {
   if (isProceduralContextRow(row)) return null;
   const single = individual.find(entry => entry.action === action)
     || printedOffers.find(entry => entry.action === action)
+    || (action === partA.action && partA)
     || overnight.find(entry => entry.action === action)
     || reportParts.find(entry => entry.action === action);
   if (single) return individualDetail(context, row, single, arguments.length === 2 ? single : available);

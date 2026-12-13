@@ -154,9 +154,11 @@ export default function AmendmentStageDetail({ context, row }) {
       )}
       {decision && (
         <p>
-          The Committee of the Whole {decision.result} the amendment in a recorded vote on{" "}
+          {decision.body === "House" ? "The House" : "The Committee of the Whole"} {decision.result} the amendment in a recorded vote on{" "}
           <time dateTime={recorded}>{date.format(new Date(recorded))}</time>.{" "}
           <RecordLink field={decision} />
+          {decision.resultPage && <> · <a className="source-link" href={decision.resultSource}
+            target="_blank" rel="noreferrer">Result, {decision.resultPage}</a></>}
           {change && (decision.result === "rejected"
             ? " This vote left the proposed exception out of the bill."
             : " This vote alone did not make the proposal law.")}
