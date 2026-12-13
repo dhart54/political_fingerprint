@@ -1,3 +1,4 @@
+import roll487 from "./roll487Offer.mjs";
 import partA from "./partAOffer.mjs";
 import overnight from "./overnightOffers.mjs";
 import changes from "./offerChanges.mjs";
@@ -145,15 +146,17 @@ function individualDetail(context, row, pin, packet) {
     if (!item) continue;
     // A matching outer roll cannot repair a different question inside the receipt.
     const vote = item.vote_context;
-    if (pin === partA && [item, vote].some(d => d && (
+    const [, congress, session] = pin.action.split(":");
+    if ((pin === partA || pin === roll487) && [item, vote].some(d => d && (
+      d.amendment_id != null || d.amendment_reference != null || d.document_id != null ||
       (d.measure_id != null && d.measure_id !== pin.parent)
-      || (d.measure_reference != null && (d.measure_reference.congress !== 119
-        || d.measure_reference.type !== "hr" || String(d.measure_reference.number) !== "2988"))
+      || (d.measure_reference != null && (d.measure_reference.congress !== Number(congress)
+        || d.measure_reference.type !== "hr" || String(d.measure_reference.number) !== pin.parent.slice(5)))
       || (d.stage != null && d.stage !== pin.stage)
       || d.bill_version != null || d.base_source != null
       || (d.question != null && d.question !== pin.question)
-      || (d.congress != null && d.congress !== 119)
-      || (d.session != null && String(d.session) !== "2")
+      || (d.congress != null && d.congress !== Number(congress))
+      || (d.session != null && String(d.session) !== session)
     ))) return null;
     if (vote != null && (typeof vote !== "object" || Array.isArray(vote)
         || (vote.canonical_action_id != null && vote.canonical_action_id !== pin.action)
@@ -196,6 +199,7 @@ export function amendmentStage(context, row, available) {
   const single = individual.find(entry => entry.action === action)
     || printedOffers.find(entry => entry.action === action)
     || (action === partA.action && partA)
+    || (action === roll487.action && roll487)
     || overnight.find(entry => entry.action === action)
     || reportParts.find(entry => entry.action === action);
   if (single) return individualDetail(context, row, single, arguments.length === 2 ? single : available);

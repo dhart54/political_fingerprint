@@ -19,3 +19,13 @@ for (const url of [pin.offer.source, pin.decision.source, pin.decision.resultSou
 assert.equal(render(scope, {...example, bill_version:"EH"}), "");
 assert.equal(render(scope, {...example, measure_id:"119hr2262"}), "");
 assert.match(render(context, partRow(75)), /The Committee of the Whole rejected/);
+
+import { substitute } from "./roll487.test.mjs";
+import replacement from "../lib/roll487Offer.mjs";
+const rejected = render(context, substitute);
+assert.match(rejected, /The House rejected the amendment/);
+assert.match(rejected, /Strike all after the enacting clause/);
+for (const url of [replacement.offer.source, replacement.decision.source, replacement.decision.resultSource]) {
+  assert.ok(rejected.includes('href="' + url + '"'));
+}
+assert.equal(render(context, {...substitute, part:"A"}), "");
