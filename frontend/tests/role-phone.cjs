@@ -22,13 +22,22 @@ require.extensions[".js"] = (module, file) => {
 const Receipt = require("../components/ActionReceipt.js").default;
 const Line = require("../components/VerifiedRoleLine.js").default;
 const evidence = require("../lib/roleEvidence.mjs").default;
-const { context, row, introduction } = require("./role-fixtures.mjs");
+const { context, row, introduction, amendment } = require("./role-fixtures.mjs");
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
 const props = { receiptContext: context, row, expanded: true };
 const card = render(Receipt, props);
 const fallback = render(Receipt, { ...props, receiptContext: { ...context, evidenceMemberId: null } });
 assert.equal(card.replace(/<p [^>]*data-verified-role="sponsor".*?<\/p>/, ""), fallback);
 assert.equal(render(Receipt, { ...props, expanded: false }).includes("data-verified-role"), false);
+const stageProps = { ...props, receiptContext: { ...context, scope: "119" }, row: amendment(231) };
+const stageCard = render(Receipt, stageProps);
+assert.ok(stageCard.includes("data-amendment-stage"));
+assert.ok(!stageCard.includes("data-verified-role"));
+assert.equal(stageCard.replace(/<section data-amendment-stage=.*?<\/section>/s, ""),
+  render(Receipt, { ...stageProps, receiptContext: { ...stageProps.receiptContext, evidenceMemberId: null } }));
+assert.ok(!render(Receipt, { ...stageProps, expanded: false }).includes("data-amendment-stage"));
+const pending = render(Receipt, { ...stageProps, row: { ...amendment(231), vote_result: "pending" } });
+assert.ok(pending.includes("Text offered") && !pending.includes("Committee of the Whole rejected"));
 const other = { ...context, evidenceMemberId: "leg_valerie_p_foushee", legislatorId: "leg_valerie_p_foushee", memberBioguideId: "F000477" };
 assert.equal(render(Receipt, { ...props, receiptContext: other }).includes("data-verified-role"), false);
 const introductions = evidence.filter((x) => x.stage === "IH").map((x) => render(Line, {

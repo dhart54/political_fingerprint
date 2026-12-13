@@ -1,7 +1,7 @@
 // Only run against the isolated Next copy made by the role-card replay.
 import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
-import { row } from "./role-fixtures.mjs";
+import { row, amendment } from "./role-fixtures.mjs";
 
 const origin = "http://127.0.0.1:3197";
 const api = "http://127.0.0.1:3198";
@@ -11,6 +11,10 @@ const domains = ["JUSTICE_PUBLIC_SAFETY", "HEALTH_SOCIAL"]; // Arbitrary UI test
 const targets = [
   "https://www.govinfo.gov/bulkdata/BILLSTATUS/118/hr/BILLSTATUS-118hr4665.xml",
   "https://www.govinfo.gov/content/pkg/CREC-2023-09-28/html/CREC-2023-09-28-pt2-PgH4826.htm",
+];
+const recordTargets = [
+  "https://www.govinfo.gov/content/pkg/CREC-2025-09-03/html/CREC-2025-09-03-pt1-PgH3821.htm",
+  "https://www.govinfo.gov/content/pkg/CREC-2025-09-03/html/CREC-2025-09-03-pt1-PgH3796.htm",
 ];
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 const context = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true,
@@ -28,7 +32,7 @@ page.on("pageerror", (error) => errors.push(error.message));
 await context.route("**/*", async (route) => {
   const url = new URL(route.request().url());
   if (url.origin === origin) return route.continue();
-  if (targets.includes(url.href)) {
+  if (targets.includes(url.href) || recordTargets.includes(url.href)) {
     visits.push(url.href);
     return route.fulfill({ contentType: "text/html", body: "<p>Intercepted official link</p>" });
   }
@@ -38,13 +42,16 @@ await context.route("**/*", async (route) => {
     const [, prefix, id, resource, domain, suffix] = url.pathname.split("/");
     const profile = [first, second].find((p) => p.id === id);
     if (prefix === "legislators" && profile) {
-      const base = { legislator_id: id, scope: "118" };
+      const base = { legislator_id: id, scope: url.searchParams.get("scope") || "118" };
       if (resource === "profile") return reply(profile);
       if (resource === "editorial-presentations") return reply({ ...base, presentations: [] });
       if (resource === "positions" && !domain) {
         return reply({ ...base, positions: domains.map((domain) => ({ domain, total_votes: 2 })) });
       }
       if (resource === "positions" && domains.includes(domain) && suffix === "evidence") {
+        if (base.scope === "119") {
+          return reply({ ...base, domain, evidence: [231, 232, 250, 251].map(amendment) });
+        }
         const late = profile === first && domain === domains[1];
         const evidence = [
           { ...row, action_label: late ? "Delayed fixture" : "Exact fixture" },
@@ -125,6 +132,44 @@ try {
   await expect(line).toHaveCount(0);
   await expect(page.getByText("Delayed fixture")).toHaveCount(0);
   assert.deepEqual(await page.evaluate(() => window.roleLeaks), []);
+  const detail = page.locator("[data-amendment-stage]");
+  await expect(detail).toHaveCount(0);
+  await page.goto(origin+"/?representative="+second.id+"&issue="+domains[0]+"&scope=119");
+  const card = (roll) => page.locator('article[data-canonical-action-id="house:119:1:' + roll + '"]');
+  await expect(card(231)).toBeVisible();
+  await expect(detail).toHaveCount(0);
+  await toggle(card(231));
+  await expect(detail).toContainText("Committee of the Whole rejected the amendment");
+  await expect(detail.locator("blockquote")).toBeHidden();
+  await detail.locator("summary").tap();
+  await expect(detail.locator("blockquote")).toContainText("Page 33, line 24");
+  await expect(detail.locator("blockquote")).toContainText("$35,000,000");
+  for (const [index, target] of recordTargets.entries()) {
+    const link = detail.locator("a").nth(index);
+    await expect(link).toHaveAttribute("href", target);
+    const [popup] = await Promise.all([page.waitForEvent("popup"), link.tap()]);
+    await expect(popup).toHaveURL(target);
+    await expect(popup.locator("p")).toHaveText("Intercepted official link");
+    await popup.close();
+  }
+  assert.deepEqual(visits, [...targets, ...recordTargets]);
+  await toggle(card(232));
+  await detail.locator("summary").tap();
+  await expect(detail.locator("blockquote")).toContainText("$13,319,727");
+  await expect(detail).not.toContainText("$35,000,000");
+  await toggle(card(250));
+  await expect(detail).toContainText("rejected");
+  await expect(detail.locator("details")).toHaveCount(0);
+  await expect(detail.locator("a")).toHaveCount(1);
+  await toggle(card(251));
+  await expect(detail).toContainText("agreed to the amendment");
+  await expect(detail.locator("summary")).toHaveText("Text offered on Sep 9, 2025");
+  await expect(detail.locator("p")).toContainText("Sep 10, 2025");
+  await detail.locator("summary").tap();
+  await expect(detail.locator("blockquote")).toBeVisible();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+  await expect(line).toHaveCount(0);
+  console.log("360px amendment switches, separate dates, held text and intercepted Record links passed");
   assert.deepEqual(errors, []);
   console.log("360px route, receipt isolation, two intercepted popups, profile switch and late response passed");
 } catch (error) {

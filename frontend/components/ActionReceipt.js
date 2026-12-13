@@ -15,6 +15,7 @@ import {
   publicActionStatusKind,
 } from "../lib/selectedIssueExperience.mjs";
 import VerifiedRoleLine from "./VerifiedRoleLine";
+import AmendmentStageDetail from "./AmendmentStageDetail";
 import SemanticIcon from "./SemanticIcon";
 import OfficialContactDisclosure from "./OfficialContactDisclosure";
 import { measureReferenceLabel } from "../lib/measureReference.mjs";
@@ -149,6 +150,7 @@ function ExpandedReceipt({ receiptContext, receiptLink, contactContext, represen
         <SourcesSection sources={sources} />
       </div>
       <VerifiedRoleLine context={receiptContext} row={row} />
+      <AmendmentStageDetail context={receiptContext} row={row} />
       {receiptLink ? <a className="source-link mt-4 inline-flex min-h-11 items-center text-sm" href={receiptLink}>
         Link to this vote
       </a> : null}

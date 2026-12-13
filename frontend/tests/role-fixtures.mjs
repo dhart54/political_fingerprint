@@ -11,3 +11,10 @@ export function introduction(p) {
   return { member_bioguide_id: p.member, document_id: p.action, date: p.date, stage: "IH",
     measure_id: p.key, source_url: p.source, source_sha256: p.sha256 };
 }
+
+export function amendment(roll) {
+  return { ...row, canonical_action_id: "house:119:1:" + roll, congress: 119,
+    rollcall_number: roll, vote_date: roll < 240 ? "2025-09-03" : "2025-09-10",
+    measure_reference: { congress: 119, type: "hr", number: roll < 240 ? 4553 : 3838 },
+    source_url: "https://clerk.house.gov/Votes/2025" + roll, action_label: "Fixture " + roll };
+}

@@ -40,8 +40,7 @@ function sameMember(row, context) {
     );
 }
 
-// Only the disposition belongs in operator tooling. Never use caller-supplied copy or URLs.
-export function roleDecision(context, row, kind = "vote") {
+function contextConflict(context, row, kind) {
   const member = context?.memberBioguideId;
   if (!row || !member || member !== profileIds.get(context.legislatorId)
       || context.legislatorId !== context.evidenceMemberId
@@ -53,6 +52,37 @@ export function roleDecision(context, row, kind = "vote") {
   if (context.scope != null && !["all", congress].includes(String(context.scope))) {
     return { disposition: "scope_conflict" };
   }
+  return null;
+}
+
+export function floorConflict(context, row, proof) {
+  const conflict = contextConflict(context, row, "vote");
+  return conflict || floorEvidenceConflict(context, row, proof);
+}
+
+function floorEvidenceConflict(context, row, proof) {
+  const projection = row.governed_receipt_projection;
+  const raw = row.raw_evidence;
+  if (!matchesFloor(row, proof) || row.governed_receipt_control
+      || row.interpretation_review_state === "not_yet_in_reviewed_interpretation"
+      || (raw && (!matchesFloor(raw, proof) || !sameMember(raw, context)))
+      || (projection && (projection.canonical_action_id !== proof.action || !sameMember(projection, context)))) {
+    return { disposition: "action_conflict" };
+  }
+  const allowed = (url) => proof.voteSources.includes(url);
+  if (!allowed(row.source_url) || (raw && !allowed(raw.source_url))
+      || (projection && (!Array.isArray(projection.vote_sources) || !projection.vote_sources.length
+        || !projection.vote_sources.every((source) => allowed(source?.url))))) {
+    return { disposition: "source_conflict" };
+  }
+  return null;
+}
+
+// Only the disposition belongs in operator tooling. Never use caller-supplied copy or URLs.
+export function roleDecision(context, row, kind = "vote") {
+  const conflict = contextConflict(context, row, kind);
+  if (conflict) return conflict;
+  const member = context.memberBioguideId;
   const action = kind === "vote" ? canonicalActionId(row) : row.document_id;
   const matches = evidence.filter((entry) => entry.member === member && entry.action === action);
   if (matches.length !== 1) return { disposition: "no_unique_receipt" };
@@ -69,20 +99,8 @@ export function roleDecision(context, row, kind = "vote") {
       return { disposition: "source_conflict" };
     }
   } else if (kind === "vote" && proof.stage === "floor") {
-    const projection = row.governed_receipt_projection;
-    const raw = row.raw_evidence;
-    if (!matchesFloor(row, proof) || row.governed_receipt_control
-        || row.interpretation_review_state === "not_yet_in_reviewed_interpretation"
-        || (raw && (!matchesFloor(raw, proof) || !sameMember(raw, context)))
-        || (projection && (projection.canonical_action_id !== action || !sameMember(projection, context)))) {
-      return { disposition: "action_conflict" };
-    }
-    const allowed = (url) => proof.voteSources.includes(url);
-    if (!allowed(row.source_url) || (raw && !allowed(raw.source_url))
-        || (projection && (!Array.isArray(projection.vote_sources) || !projection.vote_sources.length
-          || !projection.vote_sources.every((source) => allowed(source?.url))))) {
-      return { disposition: "source_conflict" };
-    }
+    const failure = floorEvidenceConflict(context, row, proof);
+    if (failure) return failure;
   } else {
     return { disposition: "stage_conflict" };
   }
