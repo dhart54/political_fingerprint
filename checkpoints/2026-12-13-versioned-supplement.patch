@@ -1,0 +1,341 @@
+UNRELEASED SOURCE CHECKPOINT. Not applied to this branch's app.
+Use existing analyst coverage intake checkpoint 728789c91198d418cf0b50790e98ad339c502be8. Source only: external manifest fixtures and original research captures retained separately.
+Typed, version-specific supplemental evidence; refuse incorrect article locators, earlier parent, duplicate action, or absent exact stage. Replays do not increase reviewed count. No ranking, publication, or representative holdout change.
+
+diff --git a/local-preview/coverage-analyst/supplement.py b/local-preview/coverage-analyst/supplement.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/supplement.py
+@@ -0,0 +1,179 @@
++"""Versioned analyst supplements. Reads pinned local files only. Does not approve evidence."""
++from datetime import datetime
++from pathlib import Path
++from collections import Counter
++import argparse, json, re, sqlite3, html, base64
++from xml.etree import ElementTree as ET
++from intake import NAMES, enc, digest, require, compile_record
++
++def parse(blob):
++ def pairs(items):
++  obj=dict(items); require(len(obj)==len(items),'duplicate JSON key');return obj
++ return json.loads(blob,object_pairs_hook=pairs)
++
++def shape(x,fields):
++ require(type(x) is dict and set(x)==set(fields.split()),'extra or missing fields')
++
++def check_statement(entry,directory):
++ shape(entry,'roll version locator anchor mode clerk status text')
++ require(all(type(x) is str and x.strip() for x in entry.values()),'non-text metadata')
++ require(entry['mode'] in ('replay','context'),'unsupported mode')
++ for k in ('clerk','status','text'):
++  h=entry[k]
++  require(re.fullmatch('[0-9a-f]{64}',h),'invalid hash')
++  if h not in directory:raise ValueError('missing '+k)
++  require(digest(directory[h])==h,'changed '+k)
++
++def validate(m,x,a,blobs):
++ check_statement(a,blobs)
++ require(x['member']==m and x['roll']==a['roll'] and x.get('vote_sha',x.get('xml_sha'))==a['clerk'],'foreign action')
++ r=ET.fromstring(blobs[a['clerk']]);md=r.find('vote-metadata').findtext
++ day=datetime.strptime(md('action-date'),'%d-%b-%Y').date().isoformat()
++ c,n,session=md('congress'),md('rollcall-num'),md('session')[0]
++ require((md('chamber'),md('committee'))==((None,'U.S. House of Representatives') if day[:4]=='2023' else ('U.S. House of Representatives',None)) and c+'-'+session+':'+n==x['key'] and day[:4]+n==x['roll'],'chamber/session/roll')
++ require(md('vote-question')==x['question'] and md('amendment-author')==x.get('amendment',x.get('descriptor')),'motion or author')
++ xml=f'https://clerk.house.gov/evs/{day[:4]}/roll{int(n):03d}.xml'
++ require(x['xml']==xml and x['vote']=='https://clerk.house.gov/Votes/'+x['roll'],'Clerk identity')
++ number=re.fullmatch('H R ([0-9]+)',md('legis-num'))
++ require(number,'only House bills supported')
++ num=number[1];bill=c+'hr'+num
++ require(x['measure'] in (bill,md('legis-num')),'wrong measure')
++ b=ET.fromstring(blobs[a['status']]).find('bill')
++ require([b.findtext(k) for k in ('congress','type','number')]==[c,'HR',num],'bill status identity')
++ st_url=f'https://www.govinfo.gov/bulkdata/BILLSTATUS/{c}/hr/BILLSTATUS-{bill}.xml'
++ v=a['version']; body=' '.join(html.unescape(blobs[a['text']].decode()).split())
++ question=x['question'];author=md('amendment-author')
++ if author:
++  require(question=='On Agreeing to the Amendment' and a['mode']=='replay','amendments are verification only')
++  [am]=[z for z in b.findall('amendments/amendment') if z.findtext('congress')==c and z.findtext('type')=='HAMDT' and v==c+'hamdt'+z.findtext('number')]
++  status=am.find('latestAction')
++  require(status.findtext('actionDate')==day and status.findtext('links/link/url')==xml and f'(Roll no. {n})' in status.findtext('text') and md('vote-result') in status.findtext('text'),'amendment disposition')
++  who=author.split(' of ')[0];number=author.split('No. ')[-1]
++  require(number==md('amendment-num') and who+' amendment' in status.findtext('text') and x['raw_number']==number,'amendment descriptor')
++  head=re.search(r'Amendment No\. '+number+r' Offered by (?:Mr|Mrs|Ms)\. '+re.escape(who)+r'\b',body)
++  require(head,'offered heading')
++  start=body.index('The text of the amendment is as follows:',head.end())
++  end=body.index('The Acting CHAIR. Pursuant',start)
++  page=re.findall(r'\[\[Page (H[0-9]+)\]\]',body[:start])[-1]
++  require(page==a['locator'] and a['anchor'] in body[start:end],'floor page or clause')
++  require(day in x['text'] and 'H.R. '+num in body,'Record date/measure')
++  url=x['text']
++ else:
++  stage={'On Passage':'eh','On Motion to Suspend the Rules and Pass':'eh','On Motion to Suspend the Rules and Pass, as Amended':'eh','On Motion to Concur in the Senate Amendment':'eas'}.get(question)
++  require(stage and v==bill+stage and md('vote-result')=='Passed','wrong voted stage')
++  [action]=[z for z in b.findall('actions/item') if z.findtext('actionDate')==day and z.findtext('sourceSystem/code')=='2' and z.findtext('recordedVotes/recordedVote/url')==xml]
++  [rv]=action.findall('recordedVotes/recordedVote')
++  require([rv.findtext(k) for k in ('congress','sessionNumber','chamber','rollNumber')]==[c,session,'House',n],'status vote identity')
++  stem={'On Passage':'On passage Passed','On Motion to Suspend the Rules and Pass':'On motion to suspend the rules and pass the bill Agreed','On Motion to Suspend the Rules and Pass, as Amended':'On motion to suspend the rules and pass the bill, as amended Agreed','On Motion to Concur in the Senate Amendment':'On motion that the House agree to the Senate amendment Agreed'}
++  require(action.findtext('text').startswith(stem[question]),'status action')
++  label={'eh':'Engrossed in House','eas':'Engrossed Amendment Senate'}[stage]
++  [printrow]=[z for z in b.findall('textVersions/item') if z.findtext('type')==label and any('/BILLS-'+v+'/' in u.text for u in z.findall('formats/item/url'))]
++  date=printrow.findtext('date')[:10]
++  require(len(date)==10 and (date==day if stage=='eh' else date<=day),'print date')
++  require('[H.R. '+num+' '+label+' ('+stage.upper()+')]' in body[:200],'wrong chamber print')
++  if stage=='eh':
++   when=datetime.fromisoformat(day)
++   require(f'Passed the House of Representatives {when:%B} {when.day}, {when.year}.' in body,'wrong House date')
++  loc=re.fullmatch(r'Division ([A-Z]) §{1,2}([0-9]+)(?:, [0-9]+)?',a['locator'])
++  require(loc and 'DIVISION '+loc[1]+'--' in body,'division')
++  section=body.rsplit('DIVISION '+loc[1]+'--',1)[1]
++  section=re.split('DIVISION [A-Z]--',section)[0]
++  section=re.split(r'(?i)\bsec\. '+loc[2]+r'\.',section)[-1] if re.search(r'(?i)\bsec\. '+loc[2]+r'\.',section) else ''
++  require(a['anchor'] in re.split(r'(?i)\bsec\. [0-9]+\.',section)[0],'anchor outside section')
++  url=f'https://www.govinfo.gov/content/pkg/BILLS-{v}/html/BILLS-{v}.htm'
++ [row]=[z for z in r.findall('vote-data/recorded-vote') if z.find('legislator').get('name-id')==m]
++ who=row.find('legislator')
++ require(who.get('sort-field')==NAMES[m].split()[-1] and who.get('role')=='legislator','wrong identity')
++ mark=row.findtext('vote')
++ require(mark in ('Yea','Nay','Aye','No','Present','Not Voting'),'bad mark')
++ if a['mode']=='replay':
++  expect=dict(day=day,mark=mark,version=v,result=md('vote-result'),text=url,text_sha=a['text'],locator=a['locator'])
++  require(all(x.get(k)==val for k,val in expect.items()) and x.get('status_sha',a['status'])==a['status'],'review replay mismatch')
++  return x
++ require(x['state']=='unjoined' or (x['state']=='hold' and 'xml_sha' in x and 'vote_sha' not in x),'only a new question or source-only hold can enter context')
++ return {k:x[k] for k in ('member','roll','key','question','vote','xml','title')} | dict(
++   day=day,measure=bill,version=v,mark=mark,result=md('vote-result'),text=url,text_sha=a['text'],vote_sha=a['clerk'],status_sha=a['status'],status_url=st_url,locator=a['locator'],
++   kind='Package context',direct_weight=0,state='reviewed-not-linked',lane='package-context-only',scope='Context only. The recorded mark covers the whole motion, not this individual provision.',anchor=a['anchor'])
++
++def project(model,pin,manifest,blobs):
++ m=model['member'];shape(manifest,'schema source_parent member entries')
++ require(manifest['schema']=='pf-supplement/1' and manifest['source_parent']==pin and m==manifest['member'],'stale parent or wrong member')
++ items=manifest['entries']
++ require(type(items)==list and 0<len(items)<=64,'empty batch')
++ for a in items:check_statement(a,blobs)
++ require(len({a['roll'] for a in items})==len(items),'duplicate batch')
++ require(set(blobs)=={a[k]for a in items for k in ('clerk','status','text')},'unbound file')
++ rows=model['rows'].copy();delta=[]
++ for a in sorted(items,key=lambda r:r['roll']):
++  i=a['roll'];x=rows[i]
++  require(i not in {item['roll'] for item in model.get('history',[])},'already imported')
++  y=validate(m,x,a,blobs)
++  require(y['day']<=model['cutoff'],'beyond frozen cutoff')
++  rows[i]=y
++  delta.append(dict(roll=i,mode=a['mode'],before=x['state'],after=y['state'],mark=y['mark'],version=y['version'],locator=y['locator'],vote=y['vote'],text=y['text'],anchor=a['anchor']))
++ result=model|dict(rows=rows,states=Counter(r['state']for r in rows.values()),edition='verified supplement · context and replay only',history=model.get('history',[])+delta)
++ return result
++
++def read_state(con,m):
++ base=con.execute("select name,raw from source where member=? and edition='held-517'",(m,)).fetchall()
++ model=compile_record(m,dict(base));pin=digest(enc(model))
++ [(basepin,basedata)]=con.execute("select digest,payload from snapshot where member=? and edition='held-517'",(m,))
++ require(basepin==pin and enc(model)==basedata,'corrupt source snapshot')
++ if not con.execute("select 1 from sqlite_master where type='table' and name='supplement'").fetchone():return model,pin
++ for parent,expected,raw,archive,result in con.execute('select parent,expected,manifest,archive,result from supplement where member=? order by seq',(m,)):
++  require(parent==pin and digest(raw)==expected,'chain or manifest conflict')
++  files={k:base64.b64decode(v,validate=True)for k,v in parse(archive).items()}
++  model=project(model,pin,parse(raw),files)
++  pin=digest(enc(dict(parent=parent,manifest=expected,model=model)))
++  require(pin==result,'stored projection mismatch')
++ return model,pin
++
++def run(db,m,head,request=None):
++ uri=db.resolve().as_uri()+('?mode=rw' if request else '?mode=ro')
++ con=sqlite3.connect(uri,uri=True)
++ try:
++  with con:
++   con.execute('pragma trusted_schema=off')
++   con.execute('begin immediate' if request else 'begin')
++   model,pin=read_state(con,m)
++   require(pin==head,'unexpected current head')
++   if not request:return model,pin
++   raw,expected,files=request
++   require(digest(raw)==expected,'manifest differs from review pin')
++   model=project(model,pin,parse(raw),files)
++   result=digest(enc(dict(parent=pin,manifest=expected,model=model)))
++   archive=enc({k:base64.b64encode(v).decode() for k,v in files.items()})
++   con.execute('create table if not exists supplement(seq integer primary key,member text,parent text,expected text,manifest blob,archive blob,result text,unique(member,parent),unique(member,expected))')
++   con.execute('insert into supplement(member,parent,expected,manifest,archive,result) values(?,?,?,?,?,?)',(m,pin,expected,raw,archive,result))
++   require(read_state(con,m)==(model,result),'readback mismatch')
++   return model,result
++ finally:con.close()
++
++def main():
++ p=argparse.ArgumentParser()
++ p.add_argument('db',type=Path);p.add_argument('member',choices=NAMES);p.add_argument('head')
++ p.add_argument('--ingest',type=Path);p.add_argument('--expected');p.add_argument('--html',type=Path)
++ a=p.parse_args();req=None
++ if a.ingest:
++  require(not a.html,'export in a fresh read only')
++  raw=a.ingest.read_bytes()
++  require(digest(raw)==a.expected,'independent expected digest required')
++  files={}
++  for entry in parse(raw)['entries']:
++   for k in ('clerk','status','text'):
++    h=entry[k];require(re.fullmatch('[0-9a-f]{64}',h),'unsafe digest')
++    path=a.ingest.parent/'blobs'/h
++    require(not path.is_symlink() and path.is_file(),'missing regular input')
++    files[h]=path.read_bytes()
++  req=(raw,a.expected,files)
++ model,pin=run(a.db,a.member,a.head,req)
++ if a.html:
++  from readback import render
++  doc=render(model,pin,NAMES[a.member])
++  strip='<section><h2>Evidence history</h2>'
++  for row in model.get('history',[]):
++   strip+='<p>'+html.escape(row['roll']+' · '+row['mode']+' · '+row['before']+' → '+row['after']+' · '+row['locator']+' · '+row['version']+' · '+row['anchor'])+'</p>'
++  with a.html.open('x',encoding='utf8') as fp:fp.write(doc.replace('<aside>',strip+'</section><aside>',1))
++ print(enc(dict(head=pin,states=model['states'],history=model.get('history',[]))).decode())
++if __name__=='__main__':main()
++
+diff --git a/local-preview/coverage-analyst/test_supplement.py b/local-preview/coverage-analyst/test_supplement.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/test_supplement.py
+@@ -0,0 +1,82 @@
++"""Offline supplement pipeline: duplicate, near-match, lineage and fresh-process tests."""
++import unittest,subprocess,sys,tempfile,copy
++from supplement import *
++from intake import import_record, reopen
++D=Path(__file__).resolve().parent
++EXPECTED={'F000477':'2d2e5fa114635e774e71caa5b897da643abe1f40f77de20b3d251e9324eed78f','M001184':'9627459ea57ad01045e6c5235c060c9b6f3253ddc55a10e7cee5db762edf0b3e'}
++def packet(m):
++ raw=(D/(m+'.json')).read_bytes()
++ require(digest(raw)==EXPECTED[m],'fixture drift')
++ obj=parse(raw);return obj,files(obj)
++def files(obj):
++ return {h:(D/'blobs'/h).read_bytes() for a in obj['entries']for h in [a['clerk'],a['status'],a['text']]}
++def req(obj):
++ raw=enc(obj);return raw,digest(raw),files(obj)
++def command(db,m,head,*args):
++ return json.loads(subprocess.check_output([sys.executable,str(D/'supplement.py'),str(db),m,head,*args]))
++class Proof(unittest.TestCase):
++ def setUp(self):
++  t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
++  self.db=Path(t.name)/'review.db'
++  self.m='F000477'
++  self.obj,self.parts=packet(self.m)
++  _,self.pin=import_record(self.db,self.m,D/'baseline')
++  self.assertEqual(self.pin,self.obj['source_parent'])
++ def reject(self,obj):
++  with self.assertRaises((ValueError,KeyError)):run(self.db,self.m,self.pin,req(obj))
++  self.assertEqual(run(self.db,self.m,self.pin)[1],self.pin)
++ def test_near_matches(self):
++  for i,j,k in [(0,1,'text'),(0,1,'version'),(1,0,'clerk'),(0,1,'locator'),(2,3,'clerk'),(2,3,'version'),(2,3,'anchor'),(3,2,'locator'),(2,1,'status'),(4,1,'text')]:
++   with self.subTest(i=i,j=j,k=k):
++    o=copy.deepcopy(self.obj);o['entries'][i][k]=o['entries'][j][k];self.reject(o)
++  for prop,value in [('mode','direct'),('mark','Yea'),('version','118hr10545enr'),('locator','Division E §5104')]:
++   o=copy.deepcopy(self.obj);o['entries'][-1][prop]=value;self.reject(o)
++  for prop,value in [('member','M001184'),('source_parent','bad'),('schema','not-approved')]:
++   self.reject(self.obj|{prop:value})
++  self.reject(self.obj|{'entries':self.obj['entries']*2})
++ def test_tamper(self):
++  raw,h,parts=req(self.obj)
++  for bad in [(raw,'0'*64,parts),(raw,h,{}),(raw,h,parts|{next(iter(parts)):b'other'})]:
++   with self.assertRaises(ValueError):run(self.db,self.m,self.pin,bad)
++  model,head=run(self.db,self.m,self.pin,(raw,h,parts))
++  with sqlite3.connect(self.db) as c:
++   c.execute("update supplement set archive=?",(b'{}',))
++  with self.assertRaises(ValueError):run(self.db,self.m,head)
++ def test_chain(self):
++  a=self.obj|{'entries':self.obj['entries'][:2]}
++  model,head=run(self.db,self.m,self.pin,req(a))
++  self.assertEqual(model['states']['hold'],4)
++  self.assertEqual(model['rows']['2024517']['state'],'hold')
++  with self.assertRaises(ValueError):run(self.db,self.m,self.pin,req(a))
++  with self.assertRaises(ValueError):run(self.db,self.m,head,req(a|{'source_parent':head}))
++  b=self.obj|{'source_parent':head,'entries':self.obj['entries'][2:]}
++  final,last=run(self.db,self.m,head,req(b))
++  self.assertEqual(final['states']['hold'],3)
++  self.assertEqual(command(self.db,self.m,last)['history'],final['history'])
++  with self.assertRaises(ValueError):run(self.db,self.m,head)
++ def test_mask_and_shuffle(self):
++  obj=self.obj;model,_=reopen(self.db,self.m,'held-517')
++  self.assertNotIn('M001184',enc(model).decode())
++  self.assertEqual(project(model,self.pin,obj,self.parts),project(model,self.pin,obj|{'entries':obj['entries'][::-1]},self.parts))
++  for i,key,val in [('2023223','mark','Aye'),('2025285','member','M001184'),('2025281','question','On Motion to Concur in the Senate Amendment')]:
++   changed=copy.deepcopy(model);changed['rows'][i][key]=val
++   with self.assertRaises(ValueError):project(changed,self.pin,obj,self.parts)
++ def test_new_process(self):
++  for m in NAMES:
++   if m!=self.m:import_record(self.db,m,D/'baseline')
++   obj,parts=packet(m);base=obj['source_parent']
++   prior,_=reopen(self.db,m,'held-517')
++   first=command(self.db,m,base,'--ingest',str(D/(m+'.json')),'--expected',EXPECTED[m])
++   p=self.db.parent/(m+'.html')
++   second=command(self.db,m,first['head'],'--html',str(p))
++   self.assertEqual(first,second)
++   current,head=run(self.db,m,first['head'])
++   self.assertEqual([i for i,r in current['rows'].items() if prior['rows'][i]!=r],['2024517'])
++   self.assertEqual([x['mode'] for x in first['history']].count('replay'),4)
++   self.assertEqual(current['rows']['2024517']['direct_weight'],0)
++   self.assertEqual(current['rows']['2024517']['mark'],'Yea' if m==self.m else 'Nay')
++   self.assertEqual(current['states']['unjoined'],1703)
++   self.assertIn('Evidence history',p.read_text())
++   print(m,head,digest(p.read_bytes()))
++if __name__=='__main__':unittest.main()
++
+diff --git a/local-preview/coverage-analyst/browser_supplement.py b/local-preview/coverage-analyst/browser_supplement.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/browser_supplement.py
+@@ -0,0 +1,43 @@
++"""Exercise fresh read-only exports with real controls; all external destinations intercepted."""
++from playwright.sync_api import sync_playwright
++from test_supplement import D,EXPECTED,packet,command
++from intake import import_record,digest,NAMES
++import tempfile,os
++from pathlib import Path
++with tempfile.TemporaryDirectory() as td,sync_playwright() as p:
++ b=p.chromium.launch(executable_path=os.environ.get('CHROME','/tmp/chromium'),args=['--no-sandbox'])
++ db=Path(td)/'review.db'
++ for m in NAMES:
++  _,pin=import_record(db,m,D/'baseline')
++  obj,files=packet(m)
++  first=command(db,m,pin,'--ingest',str(D/(m+'.json')),'--expected',EXPECTED[m])
++  f=Path(td)/(m+'.html')
++  assert command(db,m,first['head'],'--html',str(f))==first
++  for width in [390,1440]:
++   ctx=b.new_context(viewport={'width':width,'height':844})
++   hits=[];errors=[]
++   ctx.route('https://**',lambda r:r.abort())
++   ctx.on('request',lambda r:hits.append(r.url) if r.url.startswith('https:') else None)
++   q=ctx.new_page();q.on('pageerror',lambda e:errors.append(str(e)))
++   q.set_default_timeout(3000)
++   q.goto(f.as_uri())
++   pane=q.locator('#pane')
++   q.get_by_role('heading',name='Evidence history').wait_for()
++   assert not hits
++   for x in first['history']:
++    q.locator('#q').fill(x['roll'])
++    assert q.locator('#rows button').count()==1
++    q.locator('#rows button').first.click()
++    assert x['locator'] in pane.inner_text() and x['version'] in pane.inner_text()
++    assert 'Recorded mark: '+x['mark'] in pane.inner_text()
++    if x['mode']=='context':assert 'Context only.' in pane.inner_text()
++    for name,key in [('Voted text','text'),('Clerk vote','vote')]:
++     a=pane.get_by_role('link',name=name,exact=True)
++     assert a.get_attribute('href')==x[key]
++     with ctx.expect_event('request',predicate=lambda r:r.url==x[key]):a.click(no_wait_after=True)
++    assert q.evaluate('document.documentElement.scrollWidth<=innerWidth')
++   assert not errors and len(hits)==10
++   print(m,width,len(hits),digest(f.read_bytes()))
++   ctx.close()
++ b.close()
++
+diff --git a/local-preview/coverage-analyst/SUPPLEMENTS.md b/local-preview/coverage-analyst/SUPPLEMENTS.md
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/SUPPLEMENTS.md
+@@ -0,0 +1,13 @@
++# Analyst supplements | version 1
++Read-only evidence review, not a public profile. Accept only a digest independently supplied by the reviewer of the specific manifest. A matching digest proves integrity, not editorial approval. No automatic discovery, release, ranking or permission to change a policy claim.
++
++Use Python 3.10+ (stdlib) and keep the SQLite file local. A fresh database needs the exact verified baseline, an independently supplied manifest digest, and the public source bytes for its manifest. Test replay fixtures are retained separately.
++
++
++
++The old import remains intact. Results cover the same 1,949 numbered questions per person. The first four examples in each manifest are already reviewed and count as replay only: H.R. 5371 House passage and Senate-amendment concurrence are different versions; H.R. 2494 amendment rolls 223 and 224 share an article but their operative text is on H2399 and H2400, respectively. A replay slot verifies the original source and leaves the original row unchanged. Context mode accepts only unjoined or source-held whole motions with independently verified House action, exact stage, locator and member mark. Here, roll 517 is reconstituted from the held edition as a mixed package with no direct component weight. This reproduces the prior verified scope (243 reviewed, 3 held, 1,703 unjoined), not a new discovery. The legacy full verified edition and the new workflow are independent branches from the same initial registry, not two additive reviews.
++
++For new private manifests, schema pf-supplement/1 allows only member, source_parent, schema, entries; no mark, role, interpretation, or publication switch. Each entry has roll, mode, version, locator, anchor and SHA-256 keys clerk, status and text bound to regular files in blobs/. Use a previously verified parent head; require a separate approved manifest digest. Batch refusal is atomic. Later batches reference the prior returned head, never an earlier revision. The head includes the manifest bytes, so a different serialization has a different identity even when the reconstructed model is the same. A repeated question is refused. Verify the latest head separately on reopen. No bypass is provided for a failed source or eligibility check. Unsupported instruments remain outside this intake. Assembly does not fetch, edit or publish records.
++
++Optional interaction test: run python3 browser_supplement.py with Playwright and CHROME pointing to a supported Chromium executable. External destinations are intercepted. Clicks do not count as a human phone trial. Historical roll 517 is not evidence that discovery of all unjoined rows is solved.
++
