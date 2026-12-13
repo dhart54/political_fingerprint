@@ -1,0 +1,8 @@
+# Independence criteria frozen before replay
+
+Baseline a400a95c05c005df57de2963ec1b20e2c89dd302. Start with the four locator controls (Education 202583, Health 2025151, Justice/Public Safety 202533, Immigration 202523). Consider every additional exact substantive House disposition recoverable from the existing public area-audit and stripped official evidence packets in the same family. Include failed proposals. Keep unrelated subjects separate. No expansion based on a title search.
+
+1. Require the exact actor-free House question, date, measure, independently checked operative passage and stage, official disposition and a specific source-backed limitation. Preserve unresolved fields. A procedure, offer alone, voice indication, version, package component or later law supplies no second decision.
+2. Require distinct measures and distinct legislative episodes. Companion vehicles, returns and repeats of the same proposal stay together even across bills. Same-title wording differences require independent comparison. They neither prove independence nor allow text substitution. Count a package at most once.
+3. Require an explicit reviewed same-topic relationship and distinct operative changes. Missing or conflicting provenance, unclear episode relationship, or duplicate operative content blocks pairing. No automatic matches by topic label, title, chronology or sponsor.
+4. Report source eligibility separately from native excerpt availability. No inference about a person from chamber decisions. No member attribution, initiative, direction, reader pattern or acceptance from this audit. A peer's record, an unsupported role and a missing record cannot supply evidence.
