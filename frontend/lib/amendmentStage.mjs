@@ -1,3 +1,4 @@
+import printedOffers from "./printedOffers.mjs";
 import individual from "./individualOffers.mjs";
 import packages from "./enBloc.mjs";
 import accountOffers from "./accountOffers.mjs";
@@ -133,13 +134,17 @@ function packageDetail(context, row, pin, packet) {
 // another floor action or a report summary for these individual questions.
 function individualDetail(context, row, pin, packet) {
   if (floorConflict(context, row, pin) || !sameEvidence(pin, packet)) return null;
-  const sources = [pin.authority, pin.printing, pin.offer.source, pin.decision.source, pin.decision.resultSource];
+  const sources = [pin.authority, pin.printing, pin.offer?.source, pin.offer?.reference?.source,
+    pin.decision.source, pin.decision.resultSource].filter(Boolean);
+  const outcomes = pin.decision.result === "agreed to" ? ["agreed to"] : ["failed", "rejected"];
   for (const item of [row, row.raw_evidence, row.governed_receipt_projection]) {
     if (!item) continue;
     if (item.en_bloc != null || item.package_number != null || item.vote_context?.package_number != null
         || item.component_number != null || item.component_id != null || item.component_numbers != null
         || item.rule_bridge != null || (item.report != null && item.report !== pin.report)
         || (item.part != null && item.part !== pin.part)
+        || (pin.clerkOrder != null && [item.clerk_order, item.vote_context?.clerk_order].some(
+          value => value != null && String(value) !== pin.clerkOrder))
         || (item.printed != null && String(item.printed) !== pin.printed)
         || (Object.hasOwn(item, "individual_offer") && !sameEvidence(pin, item.individual_offer))) return null;
     for (const [list, allowed] of [[item.vote_sources, pin.voteSources],
@@ -148,7 +153,7 @@ function individualDetail(context, row, pin, packet) {
           || !list.every(source => allowed.includes(source?.url ?? source)))) return null;
     }
     if ([item.vote_context?.final_result, item.final_result, item.vote_result].some(
-      result => result != null && !["failed", "rejected"].includes(String(result).toLowerCase()))) return null;
+      result => result != null && !outcomes.includes(String(result).toLowerCase().replaceAll("_", " ")))) return null;
   }
   return pin;
 }
@@ -161,7 +166,8 @@ export function amendmentStage(context, row, available) {
   const bridge = bridges.find(entry => entry.action === action);
   if (bridge) return ruleDetail(context, row, bridge, arguments.length === 2 ? bridge : available);
   if (isProceduralContextRow(row)) return null;
-  const single = individual.find(entry => entry.action === action);
+  const single = individual.find(entry => entry.action === action)
+    || printedOffers.find(entry => entry.action === action);
   if (single) return individualDetail(context, row, single, arguments.length === 2 ? single : available);
   const pin = stages.find((entry) => entry.action === action)
     || accountOffers.find((entry) => entry.action === action);

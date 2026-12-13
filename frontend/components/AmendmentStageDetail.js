@@ -127,6 +127,11 @@ export default function AmendmentStageDetail({ context, row }) {
           </summary>
           <blockquote className="my-2 border-l-2 border-stone-300 pl-3">{offer.text}</blockquote>
           <RecordLink field={offer} />
+          {offer.reference && <p>
+            <a className="source-link" href={offer.reference.source} target="_blank" rel="noreferrer">
+              {offer.reference.label}
+            </a>
+          </p>}
         </details>
       )}
     </section>

@@ -26,6 +26,20 @@ const { context, row, introduction, amendment, ruleRow, packageRow } = require("
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
 const props = { receiptContext: context, row, expanded: true };
 const card = render(Receipt, props);
+for (const pin of require("../lib/printedOffers.mjs").default) {
+  const fixture = { ...row, canonical_action_id: pin.action, vote_date: pin.recorded,
+    session: Number(pin.action.split(":")[2]), rollcall_number: Number(pin.action.split(":")[3]),
+    source_url: pin.voteSources[0], final_result: "Agreed to",
+    measure_reference: { congress: 118, type: "hr", number: Number(pin.parent.slice(5)) } };
+  const bound = render(Receipt, { ...props, row: fixture });
+  assert.ok(bound.includes("Amendment No. " + pin.printed + " · House Report " + pin.report + ", Part " + pin.part));
+  assert.match(bound, /Committee of the Whole agreed to the amendment/);
+  assert.doesNotMatch(bound, /data-verified-role|vote-pill|data-en-bloc|139 noes/);
+  if (pin.offer?.reference) assert.ok(bound.includes(pin.offer.reference.source));
+  if (!pin.offer) assert.doesNotMatch(bound, /blockquote|Text offered/);
+  assert.equal(bound.replace(/<section data-amendment-stage=.*?<\/section>/s, ""),
+    render(Receipt, { ...props, row: { ...fixture, individual_offer: null } }));
+}
 for (const pin of require("../lib/individualOffers.mjs").default) {
   const fixture = { ...row, canonical_action_id: pin.action, vote_date: pin.recorded,
     rollcall_number: Number(pin.action.split(":").at(-1)), source_url: pin.voteSources[0],
