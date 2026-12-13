@@ -94,7 +94,8 @@ export default function AmendmentStageDetail({ context, row }) {
   return (
     <section data-amendment-stage="" className="mt-3 min-w-0 text-sm leading-6 text-stone-700">
       <h4 className="font-semibold">
-        Amendment No. {printed} · House Report {report}{part && `, Part ${part}`}
+        Amendment No. {printed} · {report ? <>House Report {report}{part && `, Part ${part}`}</> :
+          <a className="source-link" href={stage.printing} target="_blank" rel="noreferrer">Record preprint</a>}
       </h4>
       {offer?.account && (
         <p>

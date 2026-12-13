@@ -26,6 +26,23 @@ const { context, row, introduction, amendment, ruleRow, packageRow } = require("
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
 const props = { receiptContext: context, row, expanded: true };
 const card = render(Receipt, props);
+for (const pin of require("../lib/individualOffers.mjs").default) {
+  const fixture = { ...row, canonical_action_id: pin.action, vote_date: pin.recorded,
+    rollcall_number: Number(pin.action.split(":").at(-1)), source_url: pin.voteSources[0],
+    measure_reference: { congress: 118, type: "hr", number: Number(pin.parent.slice(5)) },
+    final_result: "Failed", plain_english_summary: "Original explanation." };
+  const bound = render(Receipt, { ...props, row: fixture });
+  const original = render(Receipt, { ...props, row: { ...fixture, individual_offer: null } });
+  assert.equal(bound.replace(/<section data-amendment-stage=.*?<\/section>/s, ""), original);
+  assert.match(bound, /Committee of the Whole rejected/);
+  assert.doesNotMatch(bound, /data-en-bloc|data-verified-role|vote-pill/);
+  assert.ok(bound.includes(pin.offer.text) && bound.includes(pin.decision.source));
+  if (pin.report) assert.match(bound, /House Report 118-108, Part A/);
+  else {
+    assert.ok(bound.includes(pin.printing));
+    assert.doesNotMatch(bound, /House Report/);
+  }
+}
 for (const pin of require("../lib/enBloc.mjs").default) {
   const fixture = packageRow(Number(pin.roll.slice(4)));
   const show = (row) => render(Receipt, { expanded: true, row,
