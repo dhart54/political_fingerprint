@@ -9,3 +9,7 @@ python -B -m zipfile -e "$INDEX_DIR/bootstrap.zip" "$INDEX_DIR"
 (cd "$INDEX_DIR" && sha256sum --quiet -c SHA256SUMS && python -B -m unittest test_index.Snapshot && python -B amendment_index.py out --snapshot-only >/dev/null)
 python -B -m unittest test_triage
 python -B triage.py "$INDEX_DIR"
+if [ "${1:-}" = four ]; then
+    python -B -m unittest test_four
+    python -B four.py "$INDEX_DIR"
+fi
