@@ -155,7 +155,8 @@ def report():
             role_controls_held={(F,H):2,(M,I):1}.get((who,area)),
             sponsor_id_verified=None, cosponsor_id_verified=None, presentation_verified=None,
             integrated_reader_verified=None))
-    return dict(cutoff='2026-12-09', aggregate_only=reviewed_totals(), code_subset=cells,
+    return dict(cutoff='2026-12-09', historical_release='frozen-reader@7e6706fd5d7cd9236084c1ecad40a6fdf1f800b8',
+                aggregate_only=reviewed_totals(), code_subset=cells,
                 independent_source_delta=dict(area=I, roll=recovered,
                                               scope='Section 2 conditions and detainer only'))
 

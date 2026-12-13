@@ -10,14 +10,17 @@ Run locally from this directory with Python 3.11+ and grep.
     python -B area_audit.py | sha256sum
 
 Expected report SHA-256
-69cfe7757a3d591941392b6dc60e23701ad49ca26ad11a42c2648184424a353d.
+3b9ad9fd33fe6a64cc4400ab80e43fcd53d53eda4b76019b67f2c80b0850e093.
 Keep the operator output local. This directory stores methods and bounded
 public legislative evidence only.
 
 ## Two populations
 
 The [December 9 summary](../2026-12-13-profile-coverage.md) gives the
-current overall register for each profile. Its expanded-route link count
+historical frozen-reader register at 7e6706fd5d7cd9236084c1ecad40a6fdf1f800b8.
+Its 242 reviewed questions per profile precede the held-517 investigation,
+verified-517 (243 reviewed) and all subsequent supplements. The cutoff date
+alone does not identify the edition. Its expanded-route link count
 measures access to an action and a text document in an earlier snapshot.
 It cannot establish a readable explanation or topic-specific visibility.
 Controls are in the reviewed total. Neither the detailed register nor
