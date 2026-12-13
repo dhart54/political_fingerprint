@@ -57,6 +57,10 @@ def catalog():
                             'No separate determination on an individual provision.')
     # No real role evidence is attached to these fixture-only events.
     for key, role, question, stage, limit in [
+        ('mock-sponsor', 'sponsorship', 'formal sponsorship', 'introduction',
+         'Sponsorship cannot establish a recorded vote.'),
+        ('mock-voice', 'voice procedure', 'chamber procedure', 'voice disposition',
+         'A voice decision supplies no individual ballot.'),
         ('mock-offer', 'presentation', 'who presented the proposal', 'floor offer',
          'Presentation alone cannot establish formal sponsorship.'),
         ('mock-cosign', 'cosponsorship', 'formal cosponsorship', 'recorded addition',
@@ -124,7 +128,9 @@ def admit(owner, edition, bindings, reviews, trust):
         state = 'unknown'
         if (available and r and r.binding_pin == b.pin() and trust.reviews.get(slot) == r.pin()
                 and r.question == action.question and r.limitation == action.limit):
-            if r.relevance == 'direct':
+            if action.role == 'voice procedure':
+                state = 'context only'
+            elif r.relevance == 'direct':
                 state = 'eligible'
                 episodes.add(action.episode)
                 families.setdefault((action.episode, action.family, action.role), []).append(key)
