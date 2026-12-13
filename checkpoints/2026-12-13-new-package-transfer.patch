@@ -1,0 +1,204 @@
+UNRELEASED SOURCE CHECKPOINT. Not applied to this branch's app.
+Requires verified prior versioned supplement source from ed06ea39bb07f95d039cb88290bd3b98a72513e0. Source only; exact archival inputs, approved manifests, and all generated artifacts retained separately.
+Reuses analyst intake on genuinely new numbered funding package votes. Mark context rather than direct policy endorsement. Refuse shared-article locator or wrong legislative division; do not count repeated funding provision as repeated policy evidence. No profile rank, release or holdout change.
+
+diff --git a/local-preview/coverage-analyst/supplement.py b/local-preview/coverage-analyst/supplement.py
+--- a/local-preview/coverage-analyst/supplement.py
++++ b/local-preview/coverage-analyst/supplement.py
+@@ -30,7 +30,7 @@
+  r=ET.fromstring(blobs[a['clerk']]);md=r.find('vote-metadata').findtext
+  day=datetime.strptime(md('action-date'),'%d-%b-%Y').date().isoformat()
+  c,n,session=md('congress'),md('rollcall-num'),md('session')[0]
+- require((md('chamber'),md('committee'))==((None,'U.S. House of Representatives') if day[:4]=='2023' else ('U.S. House of Representatives',None)) and c+'-'+session+':'+n==x['key'] and day[:4]+n==x['roll'],'chamber/session/roll')
++ require((md('chamber'),md('committee'))==((None,'U.S. House of Representatives') if day[:4]=='2023' and md('chamber') is None else ('U.S. House of Representatives',None)) and c+'-'+session+':'+n==x['key'] and day[:4]+n==x['roll'],'chamber/session/roll')
+  require(md('vote-question')==x['question'] and md('amendment-author')==x.get('amendment',x.get('descriptor')),'motion or author')
+  xml=f'https://clerk.house.gov/evs/{day[:4]}/roll{int(n):03d}.xml'
+  require(x['xml']==xml and x['vote']=='https://clerk.house.gov/Votes/'+x['roll'],'Clerk identity')
+@@ -176,4 +176,3 @@
+   with a.html.open('x',encoding='utf8') as fp:fp.write(doc.replace('<aside>',strip+'</section><aside>',1))
+  print(enc(dict(head=pin,states=model['states'],history=model.get('history',[]))).decode())
+ if __name__=='__main__':main()
+-
+diff --git a/local-preview/coverage-analyst/transfer.py b/local-preview/coverage-analyst/transfer.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/transfer.py
+@@ -0,0 +1,60 @@
++"""Read-only cross-print checks over pinned source snapshots. No policy attribution."""
++from supplement import *
++def clause(x,raw,locator):
++ require(x.get('direct_weight')==0 and x.get('lane')=='package-context-only' and x['state']=='reviewed-not-linked','not package context')
++ require(digest(raw)==x['text_sha'],'print changed')
++ body=' '.join(html.unescape(raw.decode()).split())
++ loc=re.fullmatch(r'Division ([A-Z]) §([0-9]+)',locator)
++ require(loc and 'DIVISION '+loc[1]+'--' in body,'missing division')
++ division=re.split('DIVISION [A-Z]--',body.rsplit('DIVISION '+loc[1]+'--',1)[1])[0]
++ sections=re.split(r'(?i)\bsec\. '+loc[2]+r'\.',division)
++ require(len(sections)>1,'missing section')
++ return re.split(r'(?i)\bsec\. [0-9]+\.',sections[-1])[0]
++def overlap(model,proof,left,right,loc,topic):
++ a,b=(model['rows'][i] for i in (left,right))
++ require(left!=right and a['member']==b['member']==model['member'] and a['version']!=b['version'],'same action or foreign record')
++ s=a['anchor']
++ require(len(s)>=48 and re.search(r'\$[0-9,]+',s) and len(topic)>=16,'insufficient matching context')
++ for x,where in ((a,a['locator']),(b,loc)):
++  segment=clause(x,proof[x['text_sha']],where)
++  require(segment.count(s)==1 and topic in segment,'not a unique shared passage')
++ return dict(left=left,right=right,locator=loc,topic=topic,anchor=s,policy_credit=0)
++def controls(model,proof):
++ result={}
++ for i,bill,outcome,hint in [('2024516','H R 10515','Failed','American Relief Act'),('2026291','H R 9436','Passed','North Atlantic right whale')]:
++  x=model['rows'][i]
++  raw=proof[x['xml_sha']]
++  require(digest(raw)==x['xml_sha'] and x['member']==model['member'] and x['state']=='unjoined','control drift')
++  md=ET.fromstring(raw).find('vote-metadata').findtext
++  require(md('legis-num')==bill==x['measure'] and md('vote-question')==x['question'] and md('vote-result')==outcome and hint in md('vote-desc')==x['title'],'wrong control')
++  result[i]=dict(clerk=x['xml'],sha=x['xml_sha'],state=x['state'],title=x['title'],result=outcome)
++ return result
++def report(model,proof):
++ shared=overlap(model,proof,'2023658','2024517','Division C §3101','Extension for Community Health Centers.--Section 10503(b)(1)')
++ fa=model['rows']['202458']
++ require(fa['locator']=='Division B §101' and fa['version']=='118hr7463eh','alternate FAFSA stage')
++ section=clause(fa,proof[fa['text_sha']],fa['locator'])
++ require('MODIFICATION TO FAFSA.' in section and 'March 22, 2024' in clause(fa,proof[fa['text_sha']],'Division A §101') and fa['anchor'] in section,'missing FAFSA evidence')
++ return dict(shared=shared,negative_controls=controls(model,proof),student_income=fa['anchor'],member=model['member'],states=model['states'])
++def render_checked(db,m,head,directory):
++ model,pin=run(db,m,head)
++ keys=[model['rows'][i][k] for i,k in [('2023658','text_sha'),('2024517','text_sha'),('202458','text_sha'),('2024516','xml_sha'),('2026291','xml_sha')]]
++ r=report(model,{h:(directory/h).read_bytes() for h in keys})
++ from readback import render
++ doc=render(model,pin,NAMES[m])
++ strip='<section><h2>Evidence history</h2>'
++ for row in model['history']:
++  strip+='<p>'+html.escape(' · '.join(row[k] for k in ('roll','mode','before','after','locator','version','anchor')))+'</p>'
++ doc=doc.replace('<aside>',strip+'</section><aside>',1)
++ note="""<section><h2>What repeats across packages?</h2>
++ <p>Community health centers: H.R. 6363 (2023658), Division B §201, and H.R. 10545 (2024517), Division C §3101, contain the same funding language. Count two motions, not two independent endorsements or two amounts.</p>
++ <p><strong>Repeated passage:</strong> """+html.escape(r['shared']['anchor'])+"""</p>
++ <p>H.R. 7463 (202458): Division B §101 changes the FAFSA student available income calculation. Division A §101 sets funding dates. The House voted on the package, not either section separately.</p>
++ <p>Search a roll ID below. The failed 2024516 motion and the whale-related 2026291 title match remain unjoined, not evidence of a position.</p></section>"""
++ return r,doc.replace('<div class="filters">',note+'<div class="filters">',1)
++if __name__=='__main__':
++ import sys
++ _,db,m,head,out=sys.argv
++ r,doc=render_checked(Path(db),m,head,Path(__file__).resolve().parent/'blobs')
++ with open(out,'x',encoding='utf8') as f:f.write(doc)
++ print(enc(r).decode())
+diff --git a/local-preview/coverage-analyst/test_transfer.py b/local-preview/coverage-analyst/test_transfer.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/test_transfer.py
+@@ -0,0 +1,61 @@
++from test_supplement import D,req,packet,command,EXPECTED,import_record,copy,tempfile,unittest,subprocess,sys
++from transfer import *
++PIN={'F000477':'d474a7622f994c367d3d1d3fd277306080eb5b4aa3423f3ee2bfe37971c3afe4','M001184':'61ff2d1ef22229ef3b560d01047e23892518f7a689f19ec41f6de1d9404b07ae'}
++def start(db,m):
++ _,base=import_record(db,m,D/'baseline')
++ prior=command(db,m,base,'--ingest',str(D/(m+'.json')),'--expected',EXPECTED[m])
++ raw=(D/(m+'.transfer.json')).read_bytes()
++ require(digest(raw)==PIN[m] and parse(raw)['source_parent']==prior['head'],'wrong handoff')
++ return prior['head'],parse(raw)
++def finish(db,m,head,f):
++ now=command(db,m,head,'--ingest',str(D/(m+'.transfer.json')),'--expected',PIN[m])
++ require(command(db,m,now['head'])==now,'cold read conflict')
++ receipt=json.loads(subprocess.check_output([sys.executable,str(D/'transfer.py'),str(db),m,now['head'],str(f)]))
++ return now,receipt
++class Transfer(unittest.TestCase):
++ def setUp(self):
++  t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
++  self.db=Path(t.name)/'review.db'
++ def test_chain(self):
++  for m in NAMES:
++   pin,obj=start(self.db,m)
++   old,_=run(self.db,m,pin)
++   f=self.db.parent/(m+'.html')
++   out,r=finish(self.db,m,pin,f)
++   new,head=run(self.db,m,out['head'])
++   self.assertEqual(new['states'],r['states'])
++   self.assertEqual(r['states'],{'hold':3,'linked':40 if m=='F000477' else 38,'reviewed-not-linked':205 if m=='F000477' else 207,'unjoined':1701})
++   delta={i for i,x in new['rows'].items() if old['rows'][i]!=x}
++   self.assertEqual(delta,{'2023658','202458'})
++   for i in delta:
++    self.assertEqual((new['rows'][i]['direct_weight'],new['rows'][i]['mark']),(0,'Yea' if m=='F000477' else 'Nay'))
++   self.assertEqual(out['history'][:-2],old['history'])
++   self.assertEqual(r['shared']['policy_credit'],0)
++   self.assertEqual(set(r['negative_controls']),{'2024516','2026291'})
++   self.assertNotIn(next(x for x in NAMES if x!=m),f.read_text())
++   self.assertEqual(render_checked(self.db,m,head,D/'blobs'),(r,f.read_text()))
++   with self.assertRaises(ValueError):run(self.db,m,head,req(obj|{'source_parent':head}))
++   self.assertEqual(run(self.db,m,head)[1],head)
++   print(m,head,digest(f.read_bytes()),digest(enc(r)))
++ def test_transfer_negatives(self):
++  m='F000477';pin,obj=start(self.db,m)
++  old,_=run(self.db,m,pin)
++  for replacement in [b'<chamber>Senate</chamber>',b'<committee>U.S. House of Representatives</committee><chamber>U.S. House of Representatives</chamber>',b'']:
++   trial=copy.deepcopy(old);alt=copy.deepcopy(obj);a=alt['entries'][0]
++   parts=req(alt)[2];raw=parts.pop(a['clerk']).replace(b'<chamber>U.S. House of Representatives</chamber>',replacement)
++   a['clerk']=trial['rows']['2023658']['xml_sha']=digest(raw)
++   with self.assertRaisesRegex(ValueError,'chamber/session/roll'):project(trial,pin,alt,parts|{digest(raw):raw})
++  for k,v in [('locator','Division A §101'),('version','118hr7463enr'),('mode','direct'),('anchor','March 22, 2024'),('status',obj['entries'][0]['status']),('clerk',obj['entries'][0]['clerk']),('text',obj['entries'][0]['text'])]:
++   alt=copy.deepcopy(obj);alt['entries'][1][k]=v
++   with self.assertRaises(ValueError):run(self.db,m,pin,req(alt))
++  for i in ['2024516','2026291']:
++   alt=copy.deepcopy(obj);alt['entries'][1].update(roll=i,clerk=old['rows'][i]['xml_sha'])
++   with self.assertRaises(ValueError):run(self.db,m,pin,req(alt))
++  self.assertEqual(run(self.db,m,pin),(old,pin))
++  new,_=run(self.db,m,pin,req(obj))
++  proof={p.name:p.read_bytes()for p in (D/'blobs').iterdir()}
++  for s in ['Division E §5105','Division C §3102']:
++   with self.assertRaises(ValueError):overlap(new,proof,'2023658','2024517',s,'Extension for Community Health Centers')
++  with self.assertRaises(ValueError):report(new,proof|{new['rows']['2024517']['text_sha']:b'changed'})
++  with self.assertRaises(ValueError):report(new,proof|{new['rows']['2024516']['xml_sha']:b'changed'})
++if __name__=='__main__':unittest.main()
+diff --git a/local-preview/coverage-analyst/browser_transfer.py b/local-preview/coverage-analyst/browser_transfer.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/browser_transfer.py
+@@ -0,0 +1,47 @@
++"""Exercise fresh read-only exports with real controls; all external destinations intercepted."""
++from playwright.sync_api import sync_playwright
++from test_transfer import D,start,finish
++from intake import import_record,digest,NAMES
++import tempfile,os
++from pathlib import Path
++with tempfile.TemporaryDirectory() as td,sync_playwright() as p:
++ b=p.chromium.launch(executable_path=os.environ.get('CHROME','/tmp/chromium'),args=['--no-sandbox'])
++ db=Path(td)/'review.db'
++ for m in NAMES:
++  pin,_=start(db,m)
++  f=Path(td)/(m+'.html')
++  first,receipt=finish(db,m,pin,f)
++  for width in [390,1440]:
++   ctx=b.new_context(viewport={'width':width,'height':844})
++   hits=[];errors=[]
++   ctx.route('https://**',lambda r:r.abort())
++   ctx.on('request',lambda r:hits.append(r.url) if r.url.startswith('https:') else None)
++   q=ctx.new_page();q.on('pageerror',lambda e:errors.append(str(e)))
++   q.set_default_timeout(3000)
++   q.goto(f.as_uri())
++   pane=q.locator('#pane')
++   q.get_by_role('heading',name='Evidence history').wait_for()
++   q.get_by_role('heading',name='What repeats across packages?').wait_for()
++   assert receipt['shared']['anchor'] in q.locator('main').inner_text()
++   assert not hits
++   for x in first['history']:
++    q.locator('#q').fill(x['roll'])
++    assert q.locator('#rows button').count()==1
++    q.locator('#rows button').first.click()
++    assert x['locator'] in pane.inner_text() and x['version'] in pane.inner_text()
++    assert 'Recorded mark: '+x['mark'] in pane.inner_text()
++    if x['mode']=='context':assert 'Context only.' in pane.inner_text()
++    for name,key in [('Voted text','text'),('Clerk vote','vote')]:
++     a=pane.get_by_role('link',name=name,exact=True)
++     assert a.get_attribute('href')==x[key]
++     with ctx.expect_event('request',predicate=lambda r:r.url==x[key]):a.click(no_wait_after=True)
++    assert q.evaluate('document.documentElement.scrollWidth<=innerWidth')
++   assert not errors and len(hits)==14
++   for i in receipt['negative_controls']:
++    q.locator('#q').fill(i)
++    q.locator('#rows button').first.click()
++    assert 'Unjoined' in pane.inner_text() or 'UNJOINED' in pane.inner_text()
++    assert 'Recorded mark:' not in pane.inner_text()
++   print(m,width,len(hits),digest(f.read_bytes()))
++   ctx.close()
++ b.close()
