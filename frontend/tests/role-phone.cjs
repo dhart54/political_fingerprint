@@ -167,6 +167,24 @@ async function check() {
       n.scrollWidth <= n.clientWidth && n.offsetHeight > 0 && n.getBoundingClientRect().right <= 320)), true);
     assert.deepEqual(await lines.locator("a").evaluateAll((links) => links.map((link) => link.href)),
       evidence.flatMap((x) => [x.source, x.presentation].filter(Boolean)));
+    const { controls, pins, project } = require("./area-controls.mjs");
+    const owner = { id: "fixture", token: "A" };
+    const s5 = project(owner, controls[3], pins(owner, controls[3]));
+    const floor = require("../../checkpoints/area-audit/s5.json").floor.url;
+    const later = require("../../checkpoints/area-audit/s5-passage.json").enrolled.url;
+    const show = async patch => {
+      const markup = render(Receipt, { ...props, receiptContext: { ...context, scope: "119" },
+        row: { ...s5, source_basis: [later], ...patch } });
+      await page.setContent('<meta name="viewport" content="width=device-width"><style>'+css.css+'</style>'+markup);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+      return page.locator('a[target="_blank"]').evaluateAll(nodes => nodes.map(n => n.href));
+    };
+    assert.deepEqual(await show({}), [s5.source_url, floor, later]);
+    assert.equal(await page.getByText("S. 5 · House floor copy of the Senate text").isVisible(), true);
+    assert.equal(await page.getByText("S. 5 · Enrolled after House passage").isVisible(), true);
+    assert.deepEqual(await show({ source_basis: [] }), [s5.source_url]);
+    assert.deepEqual(await show({ vote_context: { rollcall_number: 22 } }), [s5.source_url]);
+    console.log("320px Roll 23 source stages and withheld links passed");
     console.log("320px expanded receipt and two separate IH line fixtures passed");
   } finally {
     await browser.close();
