@@ -1,7 +1,7 @@
 // Only run against the isolated Next copy made by the role-card replay.
 import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
-import { row, amendment, accountRow, ruleRow, packageRow } from "./role-fixtures.mjs";
+import { row, amendment, accountRow, ruleRow, packageRow, partRow } from "./role-fixtures.mjs";
 
 const origin = "http://127.0.0.1:3197";
 const api = "http://127.0.0.1:3198";
@@ -63,7 +63,8 @@ await context.route("**/*", async (route) => {
             source_url: null, action_label: "Adjacent fixture" },
           ...[463, 464, 465].map(accountRow),
           { ...packageRow(297), ...(profile === second ? { en_bloc: null } : {}) },
-          packageRow(361),
+          packageRow(361), partRow(287), partRow(575),
+          { ...partRow(144), ...(profile === second ? { part: "D" } : {}) },
         ];
         if (late) { pending.resolve(); await release.promise; }
         await reply({ ...base, domain, evidence });
@@ -117,6 +118,23 @@ try {
   }
   console.log("Three FY 2024 proposal details and printed-page links passed");
   const pack = roll => page.locator('article[data-canonical-action-id="house:118:1:' + roll + '"]');
+  const nunn = page.locator('article[data-canonical-action-id="house:118:2:144"]');
+  await toggle(nunn);
+  const partDetail = nunn.locator("[data-amendment-stage]");
+  await expect(partDetail).toContainText("House Report 118-466, Part E");
+  await partDetail.locator("summary").tap();
+  await expect(partDetail.locator("blockquote")).toContainText("Report and Briefing on Iranian Assets and Licenses");
+  await expect(partDetail.locator("details a")).toHaveAttribute("href",
+    "https://www.govinfo.gov/content/pkg/CREC-2024-04-20/html/CREC-2024-04-20-pt1-PgH2561-10.htm");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+  await toggle(pack(287));
+  await expect(partDetail).toHaveCount(0);
+  await expect(pack(287)).toContainText("House Report 118-115, Part B");
+  await expect(pack(287)).toContainText("Committee of the Whole rejected");
+  await expect(pack(287).locator("blockquote")).toHaveCount(0);
+  await toggle(pack(575));
+  await expect(pack(575)).toContainText("Original part fixture.");
+  await expect(page.locator("[data-amendment-stage]")).toHaveCount(0);
   const group = page.locator("[data-en-bloc]");
   await toggle(pack(297));
   await expect(group).toHaveCount(1);
@@ -184,6 +202,11 @@ try {
   assert.deepEqual(await page.evaluate(() => window.roleLeaks), []);
   const detail = page.locator("[data-amendment-stage]");
   await expect(detail).toHaveCount(0);
+  await toggle(nunn);
+  await expect(nunn).toContainText("Original part fixture.");
+  await expect(partDetail).toHaveCount(0);
+  await expect(nunn.locator("blockquote, [data-verified-role]")).toHaveCount(0);
+  console.log("360px receipt and profile changes, held Clerk conflict and wrong report part passed");
   await toggle(pack(297));
   await expect(pack(297)).toContainText("Original package explanation.");
   await expect(group).toHaveCount(0);

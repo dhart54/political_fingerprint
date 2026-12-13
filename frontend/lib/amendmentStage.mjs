@@ -1,3 +1,4 @@
+import reportParts from "./reportParts.mjs";
 import printedOffers from "./printedOffers.mjs";
 import individual from "./individualOffers.mjs";
 import packages from "./enBloc.mjs";
@@ -142,7 +143,8 @@ function individualDetail(context, row, pin, packet) {
     if (item.en_bloc != null || item.package_number != null || item.vote_context?.package_number != null
         || item.component_number != null || item.component_id != null || item.component_numbers != null
         || item.rule_bridge != null || (item.report != null && item.report !== pin.report)
-        || (item.part != null && item.part !== pin.part)
+        || [item.part, item.report_part, item.vote_context?.part, item.vote_context?.report_part].some(
+          value => value != null && value !== pin.part)
         || (pin.clerkOrder != null && [item.clerk_order, item.vote_context?.clerk_order].some(
           value => value != null && String(value) !== pin.clerkOrder))
         || (item.printed != null && String(item.printed) !== pin.printed)
@@ -167,7 +169,8 @@ export function amendmentStage(context, row, available) {
   if (bridge) return ruleDetail(context, row, bridge, arguments.length === 2 ? bridge : available);
   if (isProceduralContextRow(row)) return null;
   const single = individual.find(entry => entry.action === action)
-    || printedOffers.find(entry => entry.action === action);
+    || printedOffers.find(entry => entry.action === action)
+    || reportParts.find(entry => entry.action === action);
   if (single) return individualDetail(context, row, single, arguments.length === 2 ? single : available);
   const pin = stages.find((entry) => entry.action === action)
     || accountOffers.find((entry) => entry.action === action);
