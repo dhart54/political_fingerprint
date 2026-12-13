@@ -7,7 +7,7 @@ section 103. The print cover identifies the replacement. The December 11
 motion starts at H6789. Use the postponement at the end of that item and
 the resumption and disposition at H6836, not the preliminary voice assessment.
 The December 12 decision uses Record excerpts separated by omitted material.
-No ballot fields. No independent Clerk header verified for this question.
+No ballot fields. See renewal.py for independent Clerk header corroboration.
 
 The packet joins wrapped HTML lines and omits page labels inside the motion.
 The numbered PDF extract retains its line numbers. Join only the documented
