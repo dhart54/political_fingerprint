@@ -1,0 +1,217 @@
+UNRELEASED CHECKPOINT. Not a public release or a deployable branch.
+December 13, 2026. This patch is stored for review and recovery, not applied to this repository's app. Apply only to the exact tested portable source baseline, corresponding to the private portable artifact SHA-256 4b64bf94fe723b1549333a3820885bb9002972302bed79fcb7e1490f470de759. It is not a patch against main. Do not force application.
+Verified function: independently linked 2023 Ogles amendment, four sourced evidence shortcuts for Foushee, and a separate exact 2023 H.R.2494 amendment / passage note. Aye on the failed Correa amendment and Nay on the final House bill are not contradictory actions. No claim about motive or a preferred general policy.
+Offline acceptance: both member profiles, 11 routes, desktop and phone-width interactions, exact link targets and invalid-stage negatives. No live external-source click, real Android/human timed test, ranking change, coverage claim, deployment or approval. Rebuilt portable artifact SHA-256 0910ee5d0acbb93076702cb0e5ff11c025c07e03b05e247a6ab1e3abf0044675.
+
+diff --git a/local-preview/education-native/select.mjs b/local-preview/education-native/select.mjs
+--- a/local-preview/education-native/select.mjs
++++ b/local-preview/education-native/select.mjs
+@@ -50,11 +50,16 @@
+  for (const key of ['shared_actions','policy_groups','standalone_education']) {
+    if (!Object.hasOwn(data,key) || !exact(data[key],reviewed[key])) return null;
+  }
++ const ogles=data.ogles_context;
++ const ownOgles=ogles?.by_member?.[id];
++ const boundOgles=exact(ogles?.common,PIN_OGLES.common)&&exact(ownOgles,PIN_OGLES.by_member[id]);
+  const r=m.reader;
+  const titles={sports_title_ix:r.sports,college_alternatives:r.college,ordinary_gifts_amendment:r.gift,k12_foreign_involvement:r.k12,other_funding_condition:r.other,college_pregnancy_notices:m.pregnancy_notice_reader.headline};
+  const effects={sports_title_ix:r.sportsEffect,college_alternatives:'Under the final bills a single $75,000 ordinary foreign-source gift could trigger a report; under the substitutes that gift alone would not.',ordinary_gifts_amendment:'The amendment changed the threshold for ordinary foreign sources, not the separate rules for sources of concern.',k12_foreign_involvement:'Reporting to the government, telling a parent about materials on request, and restricting school funding are three different actions.',other_funding_condition:'This proposal paired a boycott-related funding condition with academic-access rules.',college_pregnancy_notices:m.pregnancy_notice_reader.interpretation};
+  const receipt=(k)=>({id:k,...data.shared_actions[k],status:m.rows[k].official_status});
+  const one=data.standalone_education;
+  const standalone=one?{...one,...m.standalone_education,receipt:receipt(one.action)}:null;
+- return {standalone,rep,head:r.head,lead:r.lead,limit:m.counterexample_or_limit.note,entries:keys.map(receipt),episodes:[...new Set([...m.profile_sections,'other_funding_condition'])].map((key,order)=>{const g=data.policy_groups[key],links=new Map();for(const k of g.actions){const a=receipt(k);links.set(a.vote_url,a.bill+' · '+a.question+' · '+a.status);if(!links.has(a.text_url))links.set(a.text_url,a.bill+' · proposal text');}for(const k of g.context_actions||[]){const a=receipt(k);links.set(a.vote_url,'Separate study amendment · '+a.status);links.set(a.text_url,'Study amendment · floor text');}return {episode_id:key,presentation_order:order,title:titles[key],what_would_change:effects[key],context_and_caveats:key==='sports_title_ix'?m.study_boundary:g.scope,official_sources:[...links].map(([url,label])=>({url,label}))}})};
++ return {standalone,rep,head:r.head,lead:r.lead,limit:m.counterexample_or_limit.note,entries:keys.map(receipt),episodes:[...new Set([...m.profile_sections,'other_funding_condition'])].map((key,order)=>{const g=data.policy_groups[key],links=new Map();for(const k of g.actions){const a=receipt(k);links.set(a.vote_url,a.bill+' · '+a.question+' · '+a.status);if(!links.has(a.text_url))links.set(a.text_url,a.bill+' · proposal text');}for(const k of g.context_actions||[]){const a=receipt(k);links.set(a.vote_url,'Separate study amendment · '+a.status);links.set(a.text_url,'Study amendment · floor text');}if(key==='ordinary_gifts_amendment'&&boundOgles){links.set(ogles.common.clerk,'Ogles #6, 2023 · Failed · '+ownOgles.mark);links.set(ogles.common.text,'Ogles #6 proposal text · H6178');}return {episode_id:key,presentation_order:order,title:titles[key],what_would_change:effects[key],context_and_caveats:key==='sports_title_ix'?m.study_boundary:key==='ordinary_gifts_amendment'&&!boundOgles?'The 2025 amendment was one recorded choice, not a separate legislative episode.':g.scope,official_sources:[...links].map(([url,label])=>({url,label}))}})};
+ }
++
++const PIN_OGLES = {"common":{"roll":"house:118:1:699","measure":"118hr5933","amendment":"118hamdt831","part_b":6,"locator":"H6178","clerk":"https://clerk.house.gov/Votes/2023699","clerk_sha":"ebe40f6204be8abdb79a081a7e1e744a8bfeb6201896ba5066797baef8c1d2d0","text":"https://www.govinfo.gov/content/pkg/CREC-2023-12-06/html/CREC-2023-12-06-pt1-PgH6166.htm#:~:text=Amendment%20No.%206%20Offered%20by%20Mr.%20Ogles","text_sha":"d81c5eb6573caee06c0967d27025a23d3cea62fb0400ed2eb67b47ba13351bf3","outcome":"Failed"},"by_member":{"F000477":{"member":"F000477","mark":"No"},"M001184":{"member":"M001184","mark":"Aye"}}};
+diff --git a/local-preview/education-native/candidate.json b/local-preview/education-native/candidate.json
+--- a/local-preview/education-native/candidate.json
++++ b/local-preview/education-native/candidate.json
+@@ -503,5 +503,29 @@
+     "title": "Who could pay in-state tuition?",
+     "effect": "Public colleges receiving federal education aid could not charge U.S. nationals living in Guam, the Northern Mariana Islands, American Samoa, or the U.S. Virgin Islands more in tuition and fees than in-state residents.",
+     "outcome": "The House passed the bill 351–72. This vote did not make it law."
++  },
++  "ogles_context": {
++    "common": {
++      "roll": "house:118:1:699",
++      "measure": "118hr5933",
++      "amendment": "118hamdt831",
++      "part_b": 6,
++      "locator": "H6178",
++      "clerk": "https://clerk.house.gov/Votes/2023699",
++      "clerk_sha": "ebe40f6204be8abdb79a081a7e1e744a8bfeb6201896ba5066797baef8c1d2d0",
++      "text": "https://www.govinfo.gov/content/pkg/CREC-2023-12-06/html/CREC-2023-12-06-pt1-PgH6166.htm#:~:text=Amendment%20No.%206%20Offered%20by%20Mr.%20Ogles",
++      "text_sha": "d81c5eb6573caee06c0967d27025a23d3cea62fb0400ed2eb67b47ba13351bf3",
++      "outcome": "Failed"
++    },
++    "by_member": {
++      "F000477": {
++        "member": "F000477",
++        "mark": "No"
++      },
++      "M001184": {
++        "member": "M001184",
++        "mark": "Aye"
++      }
++    }
+   }
+ }
+diff --git a/local-preview/education-native/hr2494-stage.mjs b/local-preview/education-native/hr2494-stage.mjs
+new file mode 100644
+--- /dev/null
++++ b/local-preview/education-native/hr2494-stage.mjs
+@@ -0,0 +1,10 @@
++const pin={"member":"F000477","issue":"immigration","measure":"118hr2494","amendment":{"roll":"2023224","member":"F000477","question":"On Agreeing to the Amendment","mark":"Aye","result":"Failed","clerk_sha":"a0c27ae1172f416b9883c779ac2591e10e8e4da346e354d27140fd6ae6d9f05e","clerk":"https://clerk.house.gov/Votes/2023224","tally":"209–225","stage":"118 H.Amdt.180 offered, Part A #2","locator":"H2400","text":"https://www.govinfo.gov/content/pkg/CREC-2023-05-17/html/CREC-2023-05-17-pt1-PgH2394.htm","text_sha":"e871d969e2f84d87975ce5e819834429c052284325325f9de07a6ad060e5ea0a"},"passage":{"roll":"2023225","member":"F000477","question":"On Passage","mark":"No","result":"Passed","clerk_sha":"72b99b2af7e92c1f117824e1b4f54f2f883c85a5ae0009848c882657d89c0804","clerk":"https://clerk.house.gov/Votes/2023225","tally":"255–175","stage":"118 H.R.2494 House-passed text","locator":"Section 2","text":"https://www.govinfo.gov/content/pkg/BILLS-118hr2494eh/html/BILLS-118hr2494eh.htm","text_sha":"06aba6d24b36fe842d35aec579a8722523bac7326692689a57da4cedaa5b20dd","status":"Referred to Senate Judiciary; not enacted","status_sha":"6b6597f5f18e9bf5665d534eeed767a2344369fbee243580c7820423b10aac6e"}};
++function equal(actual,expected){
++ if(expected===null || typeof expected!=='object')return actual===expected;
++ return actual && typeof actual==='object' && !Array.isArray(actual) &&
++ Object.keys(actual).length===Object.keys(expected).length &&
++ Object.entries(expected).every(([k,v])=>Object.hasOwn(actual,k)&&equal(actual[k],v));
++}
++export function hr2494Stage(member,issue,input){
++ return member==='F000477' && issue==='immigration' && equal(input,pin)?input:null;
++}
+diff --git a/local-preview/education-native/hr2494-stage.json b/local-preview/education-native/hr2494-stage.json
+new file mode 100644
+--- /dev/null
++++ b/local-preview/education-native/hr2494-stage.json
+@@ -0,0 +1 @@
++{"member": "F000477", "issue": "immigration", "measure": "118hr2494", "amendment": {"roll": "2023224", "member": "F000477", "question": "On Agreeing to the Amendment", "mark": "Aye", "result": "Failed", "clerk_sha": "a0c27ae1172f416b9883c779ac2591e10e8e4da346e354d27140fd6ae6d9f05e", "clerk": "https://clerk.house.gov/Votes/2023224", "tally": "209–225", "stage": "118 H.Amdt.180 offered, Part A #2", "locator": "H2400", "text": "https://www.govinfo.gov/content/pkg/CREC-2023-05-17/html/CREC-2023-05-17-pt1-PgH2394.htm", "text_sha": "e871d969e2f84d87975ce5e819834429c052284325325f9de07a6ad060e5ea0a"}, "passage": {"roll": "2023225", "member": "F000477", "question": "On Passage", "mark": "No", "result": "Passed", "clerk_sha": "72b99b2af7e92c1f117824e1b4f54f2f883c85a5ae0009848c882657d89c0804", "clerk": "https://clerk.house.gov/Votes/2023225", "tally": "255–175", "stage": "118 H.R.2494 House-passed text", "locator": "Section 2", "text": "https://www.govinfo.gov/content/pkg/BILLS-118hr2494eh/html/BILLS-118hr2494eh.htm", "text_sha": "06aba6d24b36fe842d35aec579a8722523bac7326692689a57da4cedaa5b20dd", "status": "Referred to Senate Judiciary; not enacted", "status_sha": "6b6597f5f18e9bf5665d534eeed767a2344369fbee243580c7820423b10aac6e"}}
+diff --git a/components/PolicyEpisodeSection.js b/components/PolicyEpisodeSection.js
+--- a/components/PolicyEpisodeSection.js
++++ b/components/PolicyEpisodeSection.js
+@@ -58,7 +58,7 @@
+   );
+ }
+ 
+-function EpisodeDetail({ episode }) {
++export function EpisodeDetail({ episode }) {
+   const actions = [...(episode.exact_actions || [])].sort((left, right) => (
+     String(left.action_date || "").localeCompare(String(right.action_date || ""))
+   ));
+diff --git a/app/review/education-native/MemberFirstView.js b/app/review/education-native/MemberFirstView.js
+--- a/app/review/education-native/MemberFirstView.js
++++ b/app/review/education-native/MemberFirstView.js
+@@ -39,6 +39,7 @@
+       <p className="text-sm leading-6 text-stone-700">
+         Selected examples from two Congresses, not a ranking or a full record.
+       </p>
++      {member==='F000477' && <PatternIndex/>}
+       {view.example ? <FirstViewFact unavailable={unavailable?.[view.example.issue]} item={view.example} path={path} member={member} headingId="individual-record-example"/>
+         : <p role="status">The evidence for this example could not be verified.</p>}
+       {issueNavigation}
+@@ -85,3 +86,74 @@
+     </section>
+   );
+ }
++
++import {useLayoutEffect,useRef,useState} from 'react';
++import {EpisodeDetail} from '../../../components/PolicyEpisodeSection';
++import data from '../../../local-preview/education-native/candidate.json';
++import {selectMember,reviewedRep} from '../../../local-preview/education-native/select.mjs';
++import justice from '../../../local-preview/education-native/justice.json';
++import {justiceMember} from '../../../local-preview/education-native/justice.mjs';
++import health from '../../../local-preview/education-native/health.json';
++import {healthMember} from '../../../local-preview/education-native/health.mjs';
++import immigration from '../../../local-preview/education-native/immigration.json';
++import {immigrationMember} from '../../../local-preview/education-native/immigration.mjs';
++
++function patternRows() {
++  const id='F000477', rep=reviewedRep(id);
++  return [
++    ['Education',selectMember(data,id),'college_alternatives','2023700 2023701 202579 202583',8],
++    ['Justice / Public Safety',justiceMember(justice,id,rep),'halt-fentanyl','2023237 202533 2025166',7],
++    ['Health',healthMember(health,id,rep),'opioid-program-renewal','2023715 2025151',4],
++    ['Immigration',immigrationMember(immigration,id,rep),'detention','202466 20256 202523',7],
++  ].flatMap(([label,p,key,ids,count])=>{
++    const matches=p?.episodes?.filter(x=>x.episode_id===key);
++    if (matches?.length!==1 || !p.head || !p.lead || !p.limit) return [];
++    const e=matches[0], links=e.official_sources;
++    if (!e.title || !e.context_and_caveats || links?.length!==count || !Array.isArray(p.entries)) return [];
++    const urls=new Set(links.map(a=>a.url));
++    if (urls.size!==count || !ids.split(' ').every(n=>{
++      const a=p.entries.find(x=>x.vote_url==='https://clerk.house.gov/Votes/'+n);
++      return a && urls.has(a.vote_url) && urls.has(a.text_url);
++    })) return [];
++    return [{label,p,key,e}];
++  });
++}
++
++function PatternIndex() {
++  const [view,set]=useState(null);
++  const trigger=useRef(null),heading=useRef(null),place=useRef(null);
++  const rows=patternRows(),active=rows.find(x=>x.key===view);
++  useLayoutEffect(()=>{
++    if (!view) return;
++    if (view==='list' && place.current) {
++      const {target,y}=place.current;
++      document.getElementById(target)?.focus({preventScroll:true});
++      window.scrollTo(0,y);place.current=null;return;
++    }
++    const el=view==='list'?trigger.current:heading.current;
++    el?.focus({preventScroll:true});
++    el?.scrollIntoView({block:'start'});
++  },[view]);
++  if (!rows.length) return null;
++  return <div id="pattern-index">
++    <button ref={trigger} type="button" className="source-link inline-flex min-h-11 items-center"
++      aria-expanded={!!view} onClick={()=>{place.current=null;set(view?null:'list')}}>
++      Voting patterns by issue <span aria-hidden="true">{view?' −':' +'}</span>
++    </button>
++    {view==='list' && rows.map(({label,p,key})=>
++      <button key={key} type="button" id={'read-'+key}
++        className="block w-full text-left py-2 border-t border-stone-200"
++        onClick={()=>{place.current={target:'read-'+key,y:window.scrollY};set(key)}}>
++        <span className="source-link block font-semibold">{label}</span>
++        <span className="block leading-6">{p.head}</span>
++      </button>)}
++    {active && <article aria-labelledby="pattern-title">
++      <h3 ref={heading} id="pattern-title" tabIndex={-1} className="font-serif text-2xl text-stone-950">{active.p.head}</h3>
++      <p className="mt-2 leading-6">{active.p.lead}</p>
++      <p className="mt-2 text-sm text-stone-600">{active.p.limit} Selected votes only, not the full {active.label} record.</p>
++      <h4 className="mt-3 font-semibold">{active.e.title}</h4>
++      <EpisodeDetail episode={active.e}/>
++      <button type="button" className="source-link inline-flex min-h-11 items-center" onClick={()=>set('list')}>Back to voting patterns</button>
++    </article>}
++  </div>;
++}
+diff --git a/app/review/education-native/EducationReview.js b/app/review/education-native/EducationReview.js
+--- a/app/review/education-native/EducationReview.js
++++ b/app/review/education-native/EducationReview.js
+@@ -4,6 +4,8 @@
+ import StickySectionNavigation from '../../../components/StickySectionNavigation';
+ import {selectedMemberActions} from "../../../local-preview/education-native/member-actions.mjs";
+ import PolicyEpisodeSection from '../../../components/PolicyEpisodeSection';
++import hr2494Receipt from '../../../local-preview/education-native/hr2494-stage.json';
++import {hr2494Stage} from '../../../local-preview/education-native/hr2494-stage.mjs';
+ export default function EducationReview({profile:p,issue,member,unavailable}){
+  const path='/review/education-native',label=issue==='justice'?'Justice / Public Safety':issue==='health'?'Health':issue==='immigration'?'Immigration':'Education';
+  const issueNavigation=<nav aria-label="Choose an issue for this representative" className="mt-4 flex flex-wrap gap-2">{[['overview','Overview'],['education','Education'],['justice','Justice / Public Safety'],['health','Health'],['immigration','Immigration']].map(([key,text])=><a key={key} aria-current={key===issue?'page':undefined} className={'filter-button '+(key===issue?'filter-button-selected':'')} href={path+'?member='+member+(key==='overview'?'':'&issue='+key)}>{text}</a>)}</nav>;
+@@ -36,6 +38,7 @@
+    </main>;
+  }
+  const memberActions=selectedMemberActions(member,issue);
++ const stage=hr2494Stage(member,issue,hr2494Receipt);
+  return <main className="min-h-screen bg-[#f7f3e9] text-stone-900"><header className="border-b border-stone-200 bg-[#fbf8f1]"><div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-10"><p className="font-serif text-xl font-semibold text-stone-950">Political Fingerprint</p><span className="rounded-full border border-amber-400 bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-950">Private review · selected legislative actions</span></div></header>
+  <div className="mx-auto max-w-[90rem] px-4 py-4 sm:px-6 sm:py-8 lg:px-10 [&>nav>div]:flex-wrap sm:[&>nav>div]:flex-nowrap">{!p?<section><p className="eyebrow">Representative overview</p><h1 className="mt-2 font-serif text-4xl text-stone-950">Choose a representative</h1><nav aria-label="Representative profiles" className="mt-5 flex flex-wrap gap-4"><a className="secondary-button" href={path+'?member=F000477'}>Valerie Foushee</a><a className="secondary-button" href={path+'?member=M001184'}>Thomas Massie</a></nav></section>:<>
+  <RepresentativeHeader legislator={p.rep} compact switchHref={path}/>
+@@ -50,6 +53,18 @@
+  {memberActions.length>0 && <PolicyEpisodeSection initiallyExpandedId={issue==='immigration'?memberActions[0].episode_id:null} episodes={memberActions} sectionId="member-actions" eyebrow="Separate from full House votes" title={issue==='justice'?'What they did in committee':'What they proposed'}/>}
+  {issue==='immigration' && member==='M001184' && <OverviewReturn path={path} member={member} issue={issue} verified={memberActions.length>0}/>}
+  <PolicyEpisodeSection episodes={p.episodes}/>
++ {stage && <section id="hr2494-stage" aria-labelledby="hr2494-stage-title" className="max-w-4xl border-t border-stone-200 py-8">
++   <p className="eyebrow">Separate from the detention votes</p>
++   <h3 id="hr2494-stage-title" className="mt-2 font-serif text-3xl text-stone-950">H.R. 2494: amendment and final bill</h3>
++   <p className="mt-3 leading-7 text-stone-700">Foushee voted for a conviction requirement in the proposed deportability ground for certain assaults on law enforcement officers. The amendment failed. She then voted against the bill, which kept qualifying admissions as an alternative to conviction. It passed the House and was referred to a Senate committee; it did not become law.</p>
++   <details className="mt-3"><summary className="flex min-h-11 cursor-pointer items-center font-semibold text-teal-900">Amendment and final-passage sources</summary>
++   <ul className="mt-3 space-y-2">
++     <li><a className="source-link" href={stage.amendment.clerk}>May 17, 2023 · Amendment vote 224 · Aye · Failed {stage.amendment.tally}</a></li>
++     <li><a className="source-link" href={stage.amendment.text}>Correa amendment text · Congressional Record p. {stage.amendment.locator}</a></li>
++     <li><a className="source-link" href={stage.passage.clerk}>May 17, 2023 · Final-passage vote 225 · No · Passed {stage.passage.tally}</a></li>
++     <li><a className="source-link" href={stage.passage.text}>House-passed text · {stage.passage.locator}</a></li>
++   </ul></details>
++ </section>}
+  {issue==='education' && p.standalone && <section aria-labelledby="standalone-education-title" className="max-w-4xl border-t border-stone-200 py-8">
+  <p className="eyebrow">One separate House vote</p>
+  <h3 id="standalone-education-title" className="mt-2 font-serif text-3xl text-stone-950">{p.standalone.title}</h3>
