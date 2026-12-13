@@ -1,4 +1,4 @@
-import { amendmentStage } from "../lib/amendmentStage.mjs";
+import { amendmentStage, offerChange } from "../lib/amendmentStage.mjs";
 
 const date = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
@@ -85,18 +85,47 @@ function PackageDetail({ group, later }) {
   );
 }
 
+function ChangeDetail({ change }) {
+  if (!change) return null;
+  const deletion = change.operation === "delete";
+  if (!deletion && change.operation !== "insert") return null;
+  return (
+    <div data-offer-change={change.operation} className="my-2 space-y-1">
+      <p>
+        <strong>In the bill</strong>{" "}
+        {deletion
+          ? "Section 546 would let qualifying airline pilot applicants count up to 150 additional hours in an approved full-flight simulator training course toward required experience."
+          : "Section 3 called for the President to report on certain Iranian officials’ assets within 180 days of enactment and every two years after that, with exceptions."}
+      </p>
+      <p>
+        <strong>{deletion ? "Proposed deletion" : "Proposed addition"}</strong>{" "}
+        {deletion
+          ? "Remove section 546, including that extra simulator credit, and renumber the next section."
+          : "Also require Treasury to report to Congress and brief committees within 30 days of enactment on certain blocked assets worth more than $5 million each and on Iran sanctions licenses and exemptions."}
+      </p>
+      <p>
+        <a className="source-link" href={change.source} target="_blank" rel="noreferrer">
+          {change.locator}
+        </a>
+      </p>
+    </div>
+  );
+}
+
 export default function AmendmentStageDetail({ context, row }) {
   const stage = amendmentStage(context, row);
   if (!stage) return null;
   if (stage.enBloc) return <PackageDetail key={stage.enBloc.action} group={stage.enBloc} later={stage.later} />;
   if (stage.rule) return <RuleDetail rule={stage.rule} />;
   const { printed, report, part, recorded, offer, decision } = stage;
+  const change = offerChange(context, row);
   return (
     <section data-amendment-stage="" className="mt-3 min-w-0 text-sm leading-6 text-stone-700">
       <h4 className="font-semibold">
         Amendment No. {printed} · {report ? <>House Report {report}{part && `, Part ${part}`}</> :
           <a className="source-link" href={stage.printing} target="_blank" rel="noreferrer">Record preprint</a>}
       </h4>
+      <ChangeDetail change={change} />
       {offer?.account && (
         <p>
           The amendment proposed reducing FY 2024 funding for{" "}
@@ -118,6 +147,7 @@ export default function AmendmentStageDetail({ context, row }) {
           The Committee of the Whole {decision.result} the amendment in a recorded vote on{" "}
           <time dateTime={recorded}>{date.format(new Date(recorded))}</time>.{" "}
           <RecordLink field={decision} />
+          {change && " This vote alone did not make the proposal law."}
         </p>
       )}
       {offer && (

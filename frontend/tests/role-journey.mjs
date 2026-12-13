@@ -12,6 +12,10 @@ const targets = [
   "https://www.govinfo.gov/bulkdata/BILLSTATUS/118/hr/BILLSTATUS-118hr4665.xml",
   "https://www.govinfo.gov/content/pkg/CREC-2023-09-28/html/CREC-2023-09-28-pt2-PgH4826.htm",
 ];
+const changeLinks = [
+  "https://www.govinfo.gov/content/pkg/CREC-2024-04-20/pdf/CREC-2024-04-20-house.pdf#page=23",
+  "https://www.govinfo.gov/content/pkg/CPRT-118HPRT52887/pdf/CPRT-118HPRT52887.pdf#page=518",
+];
 const ruleTarget = "https://clerk.house.gov/Votes/2025189";
 const recordTargets = [
   "https://www.govinfo.gov/content/pkg/CREC-2025-09-03/html/CREC-2025-09-03-pt1-PgH3821.htm",
@@ -33,6 +37,9 @@ page.on("pageerror", (error) => errors.push(error.message));
 await context.route("**/*", async (route) => {
   const url = new URL(route.request().url());
   if (url.origin === origin) return route.continue();
+  if (changeLinks.some(link => link.split("#")[0] === url.href.split("#")[0])) {
+    return route.fulfill({ contentType: "text/html", body: "<p>Intercepted base</p>" });
+  }
   if (url.href === ruleTarget || targets.includes(url.href) || recordTargets.includes(url.href)) {
     visits.push(url.href);
     return route.fulfill({ contentType: "text/html", body: "<p>Intercepted official link</p>" });
@@ -63,6 +70,7 @@ await context.route("**/*", async (route) => {
             source_url: null, action_label: "Adjacent fixture" },
           ...[463, 464, 465].map(accountRow),
           { ...packageRow(297), ...(profile === second ? { en_bloc: null } : {}) },
+          { ...partRow(341), ...(profile === second ? { offer_change: null } : {}) },
           packageRow(361), partRow(287), partRow(575),
           { ...partRow(144), ...(profile === second ? { part: "D" } : {}) },
         ];
@@ -122,12 +130,31 @@ try {
   await toggle(nunn);
   const partDetail = nunn.locator("[data-amendment-stage]");
   await expect(partDetail).toContainText("House Report 118-466, Part E");
+  async function checkChange(article, operation, text, target) {
+    const comparison = article.locator('[data-offer-change="' + operation + '"]');
+    await expect(comparison).toContainText(text);
+    await expect(article).toContainText("This vote alone did not make the proposal law.");
+    await expect(article).not.toContainText(/139 noes|191 noes|243 ayes/);
+    const link = comparison.getByRole("link");
+    await expect(link).toHaveAttribute("href", target);
+    const [popup] = await Promise.all([page.waitForEvent("popup"), link.tap()]);
+    await expect(popup).toHaveURL(target);
+    await expect(popup.locator("p")).toHaveText("Intercepted base");
+    await popup.close();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+  }
+  await checkChange(nunn, "insert", "within 30 days of enactment", changeLinks[0]);
   await partDetail.locator("summary").tap();
   await expect(partDetail.locator("blockquote")).toContainText("Report and Briefing on Iranian Assets and Licenses");
   await expect(partDetail.locator("details a")).toHaveAttribute("href",
     "https://www.govinfo.gov/content/pkg/CREC-2024-04-20/html/CREC-2024-04-20-pt1-PgH2561-10.htm");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+  await toggle(pack(341));
+  await checkChange(pack(341), "delete", "150 additional hours", changeLinks[1]);
+  await expect(pack(341)).toContainText("Committee of the Whole agreed to");
+  await expect(pack(341)).not.toContainText("Treasury");
   await toggle(pack(287));
+  await expect(page.locator("[data-offer-change]")).toHaveCount(0);
   await expect(partDetail).toHaveCount(0);
   await expect(pack(287)).toContainText("House Report 118-115, Part B");
   await expect(pack(287)).toContainText("Committee of the Whole rejected");
@@ -206,6 +233,10 @@ try {
   await expect(nunn).toContainText("Original part fixture.");
   await expect(partDetail).toHaveCount(0);
   await expect(nunn.locator("blockquote, [data-verified-role]")).toHaveCount(0);
+  await toggle(pack(341));
+  await expect(pack(341)).toContainText("Committee of the Whole agreed to");
+  await expect(page.locator("[data-offer-change]")).toHaveCount(0);
+  console.log("360px before/offer comparisons, exact intercepted anchors and missing proof fallback passed");
   console.log("360px receipt and profile changes, held Clerk conflict and wrong report part passed");
   await toggle(pack(297));
   await expect(pack(297)).toContainText("Original package explanation.");

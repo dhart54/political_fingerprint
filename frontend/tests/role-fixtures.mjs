@@ -62,6 +62,7 @@ export function packageRow(roll) {
 
 export function partRow(roll) {
   const [number, day, session] = {
+    341: [3935, "2023-07-19", 1],
     287: [3564, "2023-06-23", 1],
     575: [4821, "2023-11-02", 1],
     144: [8038, "2024-04-20", 2],

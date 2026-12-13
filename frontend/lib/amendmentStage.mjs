@@ -1,3 +1,4 @@
+import changes from "./offerChanges.mjs";
 import reportParts from "./reportParts.mjs";
 import printedOffers from "./printedOffers.mjs";
 import individual from "./individualOffers.mjs";
@@ -191,4 +192,24 @@ export function amendmentStage(context, row, available) {
   if (!offer && !decision) return null;
   const { printed, report, part, recorded } = pin;
   return { printed, report, part, recorded, offer, decision };
+}
+
+// Require the same independent question and offered text as the ordinary receipt.
+// Invalid change evidence suppresses only this comparison.
+export function offerChange(context, row, available) {
+  if (!row) return null;
+  const pin = changes.find(entry => entry.action === canonicalActionId(row));
+  if (!pin || (arguments.length > 2 && !sameEvidence(pin, available))) return null;
+  const stage = amendmentStage(context, row);
+  if (!stage || stage.parent !== pin.parent || stage.recorded !== pin.at
+      || stage.scope !== "individual-amendment" || pin.stage !== "before-offer"
+      || !sameEvidence(pin.offer, stage.offer) || !sameEvidence(pin.decision, stage.decision)
+      || !pin.wording || !pin.chronology || !pin.source || !pin.stageSource || !pin.preceding) return null;
+  for (const item of [row, row.raw_evidence, row.governed_receipt_projection]) {
+    if (!item) continue;
+    if ((Object.hasOwn(item, "offer_change") && !sameEvidence(pin, item.offer_change))
+        || (Object.hasOwn(item, "bill_version") && item.bill_version !== pin.version)
+        || (Object.hasOwn(item, "base_source") && item.base_source !== pin.source)) return null;
+  }
+  return pin;
 }
