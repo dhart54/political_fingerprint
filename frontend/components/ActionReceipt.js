@@ -131,6 +131,14 @@ function ExpandedReceipt({ position, receiptContext, receiptLink, contactContext
   const sources = [...receipt.voteSources, ...receipt.actionSources.map(source => ({
     ...source, excerpt: passageExcerpt(row, source, receipt.voteSources),
   }))];
+  const wholeBill = row.final_result === "Passed" && sources.some(source =>
+    source.excerpt?.action === "house:119:1:23" && source.excerpt.version === "ES")
+    && [row, row.raw_evidence, row.governed_receipt_projection].every(layer =>
+      [layer, layer?.vote_context].every(item => !item || (
+        (item.stage == null || item.stage === "ES")
+        && (item.version == null || item.version === "ES")
+        && (item.interpretation_status == null || item.interpretation_status === "interpreted")
+      )));
   const about = receipt.exactActionMeaning
     || receipt.proposedChange
     || receipt.policyQuestion;
@@ -158,6 +166,12 @@ function ExpandedReceipt({ position, receiptContext, receiptLink, contactContext
         <ContextSection values={limitations} />
         <SourcesSection sources={sources} />
       </div>
+      {wholeBill && (
+        <p data-passage-scope="" className="mt-3 text-sm leading-6">
+          <strong>Final House passage</strong>{" "}The House passed S. 5 as a whole. This vote alone
+          cannot establish a member’s view on section 2 or whether the bill became law.
+        </p>
+      )}
       <VerifiedRoleLine context={receiptContext} row={row} />
       <AmendmentStageDetail context={receiptContext} row={row} />
       {receiptLink ? <a className="source-link mt-4 inline-flex min-h-11 items-center text-sm" href={receiptLink}>

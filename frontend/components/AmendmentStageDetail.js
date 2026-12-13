@@ -86,6 +86,12 @@ function PackageDetail({ group, later }) {
 }
 
 const comparisons = {
+  "house:118:2:487": {
+    operation: "replace",
+    bill: "Section 2 concerned regulatory flexibility analysis.",
+    label: "Proposed whole-bill replacement",
+    edit: "Replace everything after the enacting clause while keeping the same title. Section 2 would require training at least every four years for agency staff who write, review, approve or analyze regulations or guidance.",
+  },
   "house:118:1:341": {
     operation: "delete",
     bill: "Section 546 would let qualifying airline pilot applicants count up to 150 additional hours in an approved full-flight simulator training course toward required experience.",
@@ -95,7 +101,7 @@ const comparisons = {
   "house:118:2:144": {
     operation: "insert",
     bill: "Section 3 called for the President to report on certain Iranian officials’ assets within 180 days of enactment and every two years after that, with exceptions.",
-    label: "Proposed addition",
+    label: "Targeted addition to section 3",
     edit: "Also require Treasury to report to Congress and brief committees within 30 days of enactment on certain blocked assets worth more than $5 million each and on Iran sanctions licenses and exemptions.",
   },
   "house:118:1:260": {
@@ -159,9 +165,10 @@ export default function AmendmentStageDetail({ context, row }) {
           <RecordLink field={decision} />
           {decision.resultPage && <> · <a className="source-link" href={decision.resultSource}
             target="_blank" rel="noreferrer">Result, {decision.resultPage}</a></>}
-          {change && (decision.result === "rejected"
-            ? " This vote left the proposed exception out of the bill."
-            : " This vote alone did not make the proposal law.")}
+          {change?.operation === "replace" && " Rejecting the whole replacement tells us neither how a member viewed training alone nor what became law."}
+          {change?.operation === "exception" && " This vote left the proposed exception out of the bill."}
+          {change?.operation === "insert" && " The vote on this addition cannot establish a member’s position on the whole bill."}
+          {change && decision.result === "agreed to" && " This vote alone did not make the proposal law."}
         </p>
       )}
       {offer && (

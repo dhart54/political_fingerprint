@@ -192,10 +192,46 @@ async function check() {
     const pinsBySource = require("../lib/passageExcerpts.mjs").default;
     for (const width of [320, 360]) {
       await page.setViewportSize({ width, height: 680 });
+      const { partRow } = require("./role-fixtures.mjs");
+      const replacement = require("../lib/roll487Offer.mjs").replacement;
+      const insertion = require("../lib/offerChanges.mjs").default.find(x => x.operation === "insert");
+      const substitute = { ...row, canonical_action_id: replacement.action, session: 2, rollcall_number: 487,
+        vote_date: "2024-12-05", measure_reference: { congress: 118, type: "hr", number: 7198 },
+        source_url: "https://clerk.house.gov/Votes/2024487", final_result: "Failed" };
+      for (const [fixture, pin, label, result] of [
+        [substitute, replacement, "whole-bill replacement", "The House rejected the amendment"],
+        [partRow(144), insertion, "Targeted addition", "Committee of the Whole agreed to the amendment"],
+      ]) {
+        const display = patch => render(Receipt, { ...props, row: { ...fixture, ...patch } });
+        const markup = display({});
+        await page.setContent('<meta name="viewport" content="width=device-width"><style>'+css.css+'</style>'+markup);
+        const panel = page.locator("[data-amendment-stage]");
+        assert.ok((await panel.innerText()).includes(result));
+        assert.ok((await panel.innerText()).includes(label));
+        assert.equal(await panel.locator("[data-offer-change] a").getAttribute("href"), pin.source);
+        await panel.locator("summary").click();
+        assert.equal(await panel.locator("blockquote").textContent(), pin.offer.text);
+        assert.equal(await panel.locator("details a").first().getAttribute("href"), pin.offer.source);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        const fallback = display({offer_change:null});
+        assert.match(fallback,/Text offered/);
+        assert.doesNotMatch(fallback,/data-offer-change/);
+        assert.equal(display({vote_context:{offer_change:{...pin, wording:"changed"}}}), fallback);
+      }
+      await show({source_basis:[later]});
+      assert.equal(await page.locator("[data-passage-scope]").count(), 0);
+      for (const bad of [{final_result:undefined}, {question:"On Motion to Commit"},
+        {vote_context:{stage:"ENR"}}, {vote_context:{rollcall_number:22}}, {bill_version:"ENR"}]) {
+        await show({...s5, ...bad});
+        assert.equal(await page.locator("[data-passage-scope]").count(),0);
+      }
       for (const pin of pinsBySource) {
         const c = controls.find(item => item.roll === pin.roll);
         const patch = { ...project(owner, c, pins(owner, c)), source_basis: [pin.source] };
         assert.deepEqual(await show(patch), [c.clerk, pin.source]);
+        const scopeLine = page.locator("[data-passage-scope]");
+        assert.equal(await scopeLine.count(), pin.roll === 23 ? 1 : 0);
+        if (pin.roll === 23) assert.match(await scopeLine.innerText(), /passed S. 5 as a whole/);
         const details = page.locator("[data-passage]");
         assert.equal(await details.count(), 1);
         assert.equal(await details.locator("blockquote").isVisible(), false);
@@ -208,6 +244,7 @@ async function check() {
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         assert.deepEqual(await show({ ...patch, interpretation_status: "ambiguous" }), [c.clerk, pin.source]);
         assert.equal(await details.count(), 0);
+        assert.equal(await scopeLine.count(), 0);
       }
     }
     console.log("320px and 360px static excerpt content and horizontal fit passed");

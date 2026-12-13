@@ -6,7 +6,7 @@ function freeze(value) {
   }
   return value;
 }
-export default freeze({
+const receipt = freeze({
   "action": "house:118:2:487",
   "parent": "118hr7198",
   "stage": "floor",
@@ -42,3 +42,19 @@ export default freeze({
     "result": "rejected"
   }
 });
+export default receipt;
+export const replacement = freeze({ ...{
+  "action": "house:118:2:487",
+  "parent": "118hr7198",
+  "at": "2024-12-05",
+  "stage": "before-offer",
+  "operation": "replace",
+  "version": "H.Res. 1602 Judiciary substitute",
+  "wording": "SECTION 1. SHORT TITLE. This Act may be cited as the \u2018\u2018Prove It Act of 2024\u2019\u2019. SEC. 2. INITIAL REGULATORY FLEXIBILITY ANALYSIS.",
+  "source": "https://www.govinfo.gov/content/pkg/CREC-2024-12-05/pdf/CREC-2024-12-05-house.pdf#page=15",
+  "locator": "House starting text, H6379",
+  "stageSource": "https://www.govinfo.gov/content/pkg/BILLS-118hres1602eh/html/BILLS-118hres1602eh.htm",
+  "preceding": "Ms. HAGEMAN. Mr. Speaker, pursuant to House Resolution 1602, I call up the bill (H.R. 7198) to amend title 5, United States Code, to require greater transparency for Federal regulatory decisions that impact small businesses, and for other purposes, and ask for its immediate consideration in the House. The Clerk read the title of the bill. The SPEAKER pro tempore (Mr. NORMAN). Pursuant to House Resolution 1602, the amendment in the nature of a substitute recommended by the Committee on the Judiciary, printed in the bill is adopted and the bill, as amended, is considered read. The text of the bill, as amended, is as follows: H.R. 7198",
+  "chronology": "ddcd0271721d202617ea4f28671a8c1fe6c4be5bef6744897d5f8a205b555921"
+},
+  offer: receipt.offer, decision: receipt.decision });

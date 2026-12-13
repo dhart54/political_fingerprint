@@ -1,4 +1,4 @@
-import roll487 from "./roll487Offer.mjs";
+import roll487, { replacement } from "./roll487Offer.mjs";
 import partA from "./partAOffer.mjs";
 import overnight from "./overnightOffers.mjs";
 import changes from "./offerChanges.mjs";
@@ -153,7 +153,8 @@ function individualDetail(context, row, pin, packet) {
       || (d.measure_reference != null && (d.measure_reference.congress !== Number(congress)
         || d.measure_reference.type !== "hr" || String(d.measure_reference.number) !== pin.parent.slice(5)))
       || (d.stage != null && d.stage !== pin.stage)
-      || d.bill_version != null || d.base_source != null
+      || (d.bill_version != null && (pin !== roll487 || d.bill_version !== replacement.version))
+      || (d.base_source != null && (pin !== roll487 || d.base_source !== replacement.source))
       || (d.question != null && d.question !== pin.question)
       || (d.congress != null && d.congress !== Number(congress))
       || (d.session != null && String(d.session) !== session)
@@ -228,16 +229,28 @@ export function amendmentStage(context, row, available) {
 // Invalid change evidence suppresses only this comparison.
 export function offerChange(context, row, available) {
   if (!row) return null;
-  const pin = changes.find(entry => entry.action === canonicalActionId(row));
+  const action = canonicalActionId(row);
+  const pin = action === replacement.action ? replacement : changes.find(entry => entry.action === action);
   if (!pin || (arguments.length > 2 && !sameEvidence(pin, available))) return null;
   const stage = amendmentStage(context, row);
   if (!stage || stage.parent !== pin.parent || stage.recorded !== pin.at
       || stage.scope !== "individual-amendment" || pin.stage !== "before-offer"
       || !sameEvidence(pin.offer, stage.offer) || !sameEvidence(pin.decision, stage.decision)
       || !pin.wording || !pin.chronology || !pin.source || !pin.stageSource || !pin.preceding) return null;
-  for (const item of [row, row.raw_evidence, row.governed_receipt_projection]) {
+  const outcomes = stage.decision.result === "rejected" ? ["failed", "rejected"] : ["agreed to"];
+  const layers = [row, row.raw_evidence, row.governed_receipt_projection];
+  for (const item of layers.flatMap(layer => [layer, layer?.vote_context])) {
     if (!item) continue;
-    if ((Object.hasOwn(item, "offer_change") && !sameEvidence(pin, item.offer_change))
+    const ref = item.measure_reference;
+    if ((item.measure_id != null && item.measure_id !== pin.parent)
+        || (ref != null && (ref.congress !== row.congress || ref.type !== "hr"
+          || String(ref.number) !== pin.parent.slice(5)))
+        || (item.stage != null && item.stage !== stage.stage)
+        || (item.question != null && item.question !== stage.question)
+        || (item.congress != null && item.congress !== row.congress)
+        || (item.session != null && String(item.session) !== String(row.session))
+        || (item.vote_result != null && !outcomes.includes(String(item.vote_result).toLowerCase().replaceAll("_", " ")))
+        || (Object.hasOwn(item, "offer_change") && !sameEvidence(pin, item.offer_change))
         || (Object.hasOwn(item, "bill_version") && item.bill_version !== pin.version)
         || (Object.hasOwn(item, "base_source") && item.base_source !== pin.source)) return null;
   }
