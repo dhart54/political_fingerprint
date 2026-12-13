@@ -1,0 +1,386 @@
+UNRELEASED SOURCE CHECKPOINT. Not applied to this branch's app.
+Use the per-member evidence baseline summarized at 7e6706fd5d7cd9236084c1ecad40a6fdf1f800b8. Replay data and test outputs are retained separately.
+Verified after a fresh cloud reboot: all five backend checks and eight reader cases (both members and widths, held/verified). Material reopened from exact pinned sources. Mix-package context only; no change to public ranking or product behavior.
+
+diff --git a/local-preview/coverage-analyst/intake.py b/local-preview/coverage-analyst/intake.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/intake.py
+@@ -0,0 +1,133 @@
++"""Private analyst coverage intake and verified offline readback. No network, scoring or release."""
++from pathlib import Path
++from hashlib import sha256
++from xml.etree import ElementTree as ET
++from collections import Counter
++import argparse, json, html, sqlite3, sys, base64
++
++NAMES = {'F000477':'Valerie Foushee','M001184':'Thomas Massie'}
++PINS = {
++ 'F000477':('18e03288ab7e9ca401f293b6f456cc8077bb8605db5efd1e5f5b14f185c8cb95','0a4c1abed9e5ebce06d2fff913300377ca8c70768dfecc222da7a075a98d0768','1782dfe0bf0c3270cc9e475ce79ac395e41da113f1530eda59d64ebc211cb95d'),
++ 'M001184':('2c608db68b08c35e69bf5b4d0ae8e3ccd19de72cbb4b3607c335b127b7668b3f','7f2a3c08360872deed67eda54d8f97d4b015ddbfb96b1d965e349adec81bd0dd','b82c01f532cf6a1d94a1626cb7b5f5cde3ecfdc737168765563a3cb3c77c4ebf')}
++PARTS = ('profile.json','queue.ndjson','receipts.ndjson')
++STAGE = {
++ 'roll517.xml':('3dadbe99d9bdf2edb55c71f3610475bd7bd62d7e72e90b95b34f7c815ba3aad7','https://clerk.house.gov/evs/2024/roll517.xml'),
++ 'BILLSTATUS-118hr10545.xml':('a0906eb53d784554a8eae26239076d4f769adfaa44eb5f020209a99da8e6a54a','https://www.govinfo.gov/bulkdata/BILLSTATUS/118/hr/BILLSTATUS-118hr10545.xml'),
++ 'BILLS-118hr10545eh.htm':('e973ffc062ab6fdbbb4e5026665f1df7f62205eafed5c65554bd9b775db40a29','https://www.govinfo.gov/content/pkg/BILLS-118hr10545eh/html/BILLS-118hr10545eh.htm')}
++R='2024517'
++def require(ok,msg):
++ if not ok: raise ValueError(msg)
++def enc(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
++def digest(x):return sha256(x).hexdigest()
++
++def reconstruct(member,q,proof):
++ require(q['member']==member and q['roll']==R and q['key']=='118-2:517' and q['state']=='unjoined','wrong member, action or baseline state')
++ require(set(proof)==set(STAGE),'incomplete supplement')
++ for k,(pin,url) in STAGE.items(): require(digest(proof[k])==pin,'changed or wrong stage: '+k)
++ ck,st,pr=STAGE
++ require(q['xml']==STAGE[ck][1] and q['xml_sha']==STAGE[ck][0],'Clerk mismatch')
++ root=ET.fromstring(proof[ck]); md=root.find('vote-metadata')
++ for key,want in {'action-date':'20-Dec-2024','vote-result':'Passed','vote-question':'On Motion to Suspend the Rules and Pass','legis-num':'H R 10545','rollcall-num':'517','congress':'118','session':'2nd','chamber':'U.S. House of Representatives'}.items():
++  require(md.findtext(key)==want,'wrong Clerk '+key)
++ require(q['measure']==md.findtext('legis-num') and q['question']==md.findtext('vote-question'),'mismatched question')
++ [row]=[x for x in root.findall('vote-data/recorded-vote') if x.find('legislator').get('name-id')==member]
++ leg=row.find('legislator')
++ require(leg.get('role')=='legislator' and leg.get('sort-field')==NAMES[member].split()[-1],'identity')
++ mark=row.findtext('vote')
++ require(mark=={'F000477':'Yea','M001184':'Nay'}[member],'unverified mark')
++ b=ET.fromstring(proof[st]).find('bill')
++ require([b.findtext(k)for k in ('congress','type','number')]==['118','HR','10545'],'wrong measure')
++ [action]=[a for a in b.findall('actions/item') if a.findtext('actionDate')=='2024-12-20' and a.findtext('text','').startswith('On motion to suspend the rules and pass the bill Agreed') and '(Roll no. 517)' in a.findtext('text')]
++ [v]=action.findall('recordedVotes/recordedVote')
++ require([v.findtext(k) for k in ('congress','sessionNumber','chamber','rollNumber','url')]==['118','2','House','517',q['xml']],'status/Clerk conflict')
++ text=' '.join(html.unescape(proof[pr].decode()).split())
++ require('[H.R. 10545 Engrossed in House (EH)]' in text[:180] and 'Passed the House of Representatives December 20, 2024.' in text,'not EH')
++ clause=text.split('DIVISION E--OTHER MATTERS')[-1].split('SEC. 5105.')[-1].split('Passed the House')[0]
++ require('EXTENSION OF TEMPORARY ORDER FOR FENTANYL-RELATED SUBSTANCES' in clause and "striking ``December 31, 2024'' and inserting ``March 31, 2025''" in clause,'effective period')
++ return {k:q[k] for k in ('roll','key','member','question','vote','title','xml')} | dict(
++   state='reviewed-not-linked',lane='package-context-only',day='2024-12-20',measure='118hr10545',mark=mark,
++   locator='Division E §5105',version='118hr10545eh',result='Passed',direct_weight=0,
++   vote_sha=STAGE[ck][0],text=STAGE[pr][1],text_sha=STAGE[pr][0],status_url=STAGE[st][1],status_sha=STAGE[st][0],
++   scope='Temporary fentanyl-related substances order: December 31, 2024 → March 31, 2025. The vote was on the full relief package, not permanent scheduling or a separate vote on this extension.')
++
++def kind(x):
++ if x['state']=='unjoined':return 'Unjoined'
++ if x['state']=='hold':return 'Held'
++ if x.get('lane')=='package-context-only':return 'Package context'
++ if x.get('mark') not in ('Aye','No','Yea','Nay'):return 'Non-directional'
++ if x.get('lane')=='Justice-audit' and x.get('scope') in ('outside','cross'):return 'Review control'
++ return 'Amendment vote' if x.get('amendment') else 'Whole-motion vote'
++
++def compile_record(member,parts):
++ require(member in PINS,'unknown member')
++ require(set(parts)==set(PARTS) or set(parts)==set(PARTS)|set(STAGE),'incomplete or extra files')
++ for k,h in zip(PARTS,PINS[member]):require(digest(parts[k])==h,'wrong or changed '+k)
++ p=json.loads(parts[PARTS[0]])
++ require(p['member']==member and not p['publication'],'profile identity')
++ def index(part):
++  items=[json.loads(line) for line in parts[part].splitlines()]
++  out={x['roll']:x for x in items}
++  require(len(out)==len(items) and all(x['member']==member for x in items),'duplicate roll or foreign member')
++  return out
++ q=index(PARTS[1]);r=index(PARTS[2])
++ require(set(r)&set(q)=={k for k,x in r.items() if x['state']=='hold'}=={k for k,x in q.items() if x['state']=='hold'},'hold mismatch')
++ rows=q|r
++ require(len(rows)==1949 and Counter(x['state'] for x in rows.values())==p['states'],'bad denominator')
++ edition='verified-517' if len(parts)>3 else 'held-517'
++ if edition=='verified-517':
++  rows[R]=reconstruct(member,q[R],{k:parts[k] for k in STAGE})
++ else:
++  rows[R]=q[R]|dict(state='hold',hold='Exact House XML, bill status and House-engrossed print required. No position inferred.')
++ for k,x in rows.items():
++  x['kind']=kind(x)
++  if k in q:x['queue_priority']=q[k]['priority']
++ states=Counter(x['state'] for x in rows.values())
++ require(sum(states.values())==1949 and states['unjoined']==1703 and states['hold']==(3 if edition=='verified-517' else 4),'invalid transition')
++ return dict(member=member,edition=edition,artifact=p['artifact'],cutoff=p['cutoff'],baseline=p['states'],baseline_files=dict(zip(PARTS,PINS[member])),states=states,material_qualification=p['material_qualification'],role_boundary=p['role_boundary'],roles=p['role_examples'],rows=rows,publication=False)
++
++def import_record(db,member,source,proof=None):
++ parts={k:(source/(member+'.'+k)).read_bytes() for k in PARTS}
++ if proof is not None:parts.update({k:(proof/k).read_bytes() for k in STAGE})
++ model=compile_record(member,parts); edition=model['edition']
++ data=enc(model); pin=digest(data)
++ con=sqlite3.connect(db)
++ try:
++  with con:
++   con.execute('PRAGMA trusted_schema=OFF')
++   con.execute('BEGIN IMMEDIATE')
++   con.execute('CREATE TABLE IF NOT EXISTS snapshot(member TEXT, edition TEXT, digest TEXT, payload BLOB, PRIMARY KEY(member,edition))')
++   con.execute('CREATE TABLE IF NOT EXISTS source(member TEXT, edition TEXT, name TEXT, raw BLOB, PRIMARY KEY(member,edition,name))')
++   con.execute('INSERT INTO snapshot VALUES (?,?,?,?)',(member,edition,pin,data))
++   con.executemany('INSERT INTO source VALUES (?,?,?,?)',[(member,edition,k,v)for k,v in parts.items()])
++ finally:con.close()
++ return edition,pin
++
++def reopen(db,member,edition):
++ con=sqlite3.connect(db.resolve().as_uri()+'?mode=ro',uri=True)
++ try:
++  con.execute('PRAGMA trusted_schema=OFF');con.execute('BEGIN')
++  key=member,edition
++  [(pin,data)]=con.execute('SELECT digest,payload FROM snapshot WHERE member=? AND edition=?',key)
++  source=dict(con.execute('SELECT name,raw FROM source WHERE member=? AND edition=?',key))
++  model=compile_record(member,source)
++  require(model['edition']==edition and digest(data)==pin and enc(model)==data,'modified snapshot')
++  return model,pin
++ finally:con.close()
++
++def main():
++ a=argparse.ArgumentParser()
++ a.add_argument('database',type=Path);a.add_argument('member',choices=NAMES)
++ c=a.add_subparsers(dest='cmd',required=True)
++ i=c.add_parser('import');i.add_argument('source',type=Path);i.add_argument('--proof',type=Path)
++ r=c.add_parser('read');r.add_argument('edition',choices=['held-517','verified-517']);r.add_argument('--roll');r.add_argument('--html',type=Path)
++ args=a.parse_args()
++ if args.cmd=='import':
++  print(*import_record(args.database,args.member,args.source,args.proof));return
++ model,pin=reopen(args.database,args.member,args.edition)
++ if args.html:
++  from readback import render
++  with args.html.open('x',encoding='utf-8') as out:out.write(render(model,pin,NAMES[args.member]))
++ if args.roll:print(enc(model['rows'][args.roll]).decode())
++ else:print(pin,model['states'])
++if __name__=='__main__':main()
++
+diff --git a/local-preview/coverage-analyst/readback.py b/local-preview/coverage-analyst/readback.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/readback.py
+@@ -0,0 +1,84 @@
++"""Export an immutable, one-member analyst worklist. No service, remote JS or writes."""
++from hashlib import sha256
++from base64 import b64encode
++import json
++CSS="""
++*{box-sizing:border-box}body{font:16px/1.5 system-ui;margin:0;color:#202d2a;background:#f6f6ef}main{max-width:1120px;margin:auto;padding:24px}h1,h2,h3,p{margin:0 0 10px}h1,h2{font-family:Georgia,serif;line-height:1.18;font-weight:500}h1{font-size:clamp(32px,5vw,54px)}h2{font-size:28px}.eyebrow,small{font-size:13px;color:#46645c}.eyebrow{letter-spacing:.1em;text-transform:uppercase;font-weight:700}header{border-top:5px solid #146358;padding:20px 0}.counts,.filters,nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}button,input,select,a{font:inherit;padding:10px;min-height:44px;border:1px solid #9daea7;border-radius:6px;background:white;color:#134f46;max-width:100%}button,a{cursor:pointer}button:hover,a:hover{background:#edf5ef}button[aria-pressed=true],button[aria-current=true]{background:#144d43;color:white}button strong{font-size:23px;display:block}.counts button{flex:1;text-align:left;min-width:130px}input{flex:1;min-width:140px}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:18px}section,article{background:white;border:1px solid #d1d9d2;padding:18px;border-radius:9px;min-width:0;overflow-wrap:anywhere}article{border-top:5px solid #144d43}aside{padding:16px 0}#rows button{width:100%;text-align:left;display:block;margin:5px 0}#rows{max-height:620px;overflow:auto}#rows span{display:block;font-size:13px}.flag{background:#fff5dc;color:#68471d;padding:10px;border-radius:5px}details{padding:12px 0}summary{cursor:pointer}code{font-size:12px;overflow-wrap:anywhere}#more[hidden]{display:none}a{display:inline-block}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #be6e11} @media(max-width:720px){main{padding:14px}.grid{display:flex;flex-direction:column}#rows{max-height:210px}.filters>*{width:100%}article,section{padding:14px}}
++"""
++JS=r"""
++const d=JSON.parse(document.getElementById('packet').textContent);
++const $=s=>document.getElementById(s),add=(p,t,v)=>{const n=document.createElement(t);n.textContent=v;p.append(n);return n};
++const labels={linked:'Linked in reader','reviewed-not-linked':'Reviewed, not linked',hold:'Held',unjoined:'Unjoined'};
++const all=Object.values(d.rows).sort((a,b)=>(a.queue_priority??10)-(b.queue_priority??10)||a.roll.localeCompare(b.roll));
++let state='',limit=25,active='2024517';
++const buttons={};
++function action(el,label,fn){const b=add(el,'button',label);b.onclick=fn;return b}
++function caption(x){return x.roll.slice(0,4)+' · Roll '+x.roll.slice(4)+' · '+(x.measure||x.title||x.question)}
++function reset(){state='';$('q').value='';$('kind').value='';limit=25}
++for(const [key,label] of Object.entries(labels)){
++ const b=action($('counts'),'',()=>{const next=state===key?'':key;reset();state=next;refresh()});
++ add(b,'strong',d.states[key].toLocaleString('en-US'));add(b,'span',label);buttons[key]=b;
++}
++for(const k of [...new Set(all.map(x=>x.kind))].sort())add($('kind'),'option',k);
++const link=(nav,text,url)=>{if(!url||!/^https:\/\//.test(url))return;const a=add(nav,'a',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer'};
++function show(x,scroll=false){
++ active=x?.roll;
++ const pane=$('pane');pane.replaceChildren();
++ for(const b of $('rows').children)b.setAttribute('aria-current',b.dataset.roll===active);
++ if(!x){add(pane,'p','No matching questions. Clear filters to return to the record.');return}
++ add(pane,'p',labels[x.state]+' / '+x.kind).className='eyebrow';
++ add(pane,'h2',caption(x));
++ if(x.title)add(pane,'p',x.title);
++ add(pane,'p',[x.day,x.question,x.result].filter(Boolean).join(' · '));
++ if(x.amendment||x.descriptor)add(pane,'p',x.amendment||x.descriptor);
++ if(['hold','unjoined'].includes(x.state)){
++  add(pane,'p',x.hold||x.reason).className='flag';
++ }else{
++  add(pane,'h3','Recorded mark: '+x.mark);
++  if(x.kind==='Package context')add(pane,'p','Context only. No separate vote on a provision.').className='flag';
++  if(x.kind==='Non-directional')add(pane,'p','Not evidence for or against.').className='flag';
++  if(x.kind==='Review control')add(pane,'p','A retrieval check, not a standalone issue position.').className='flag';
++  add(pane,'p',Array.isArray(x.scope)?x.scope.join(' · '):x.scope);
++ }
++ if(x.version)add(pane,'p',[x.version,x.locator].filter(Boolean).join(' · '));
++ if(x.display)add(pane,'p','Reader: '+x.display.route+' / '+x.display.step);
++ if(x.display?.precision==='shared-article-no-page-label')add(pane,'p','Shared article; the reader does not name the precise page.').className='flag';
++ const nav=add(pane,'nav','');link(nav,'Clerk vote',x.vote);link(nav,x.kind==='Held'?'Held source':'Voted text',x.alternate||x.text);link(nav,'Bill status',x.status_url);link(nav,'Clerk XML',x.xml);
++ const details=add(pane,'details','');add(details,'summary','Source fingerprints');for(const k of ['vote_sha','xml_sha','text_sha','alternate_sha','status_sha'])if(x[k])add(details,'p',k+': '+x[k]);
++ if(scroll){pane.focus({preventScroll:true});pane.scrollIntoView({block:'start'})}
++}
++function refresh(){
++ const needle=$('q').value.toLowerCase().replace(/[^a-z0-9]/g,'');
++ const list=all.filter(x=>(!state||x.state===state)&&(!$('kind').value||x.kind===$('kind').value)&&(!needle||[x.roll,x.key,x.measure,x.title,x.question,x.amendment,x.descriptor,x.scope,x.version].some(v=>v&&String(v).toLowerCase().replace(/[^a-z0-9]/g,'').includes(needle))));
++ Object.entries(buttons).forEach(([k,b])=>b.setAttribute('aria-pressed',state===k));
++ $('status').textContent=list.length+' questions · showing '+Math.min(limit,list.length);
++ $('rows').replaceChildren();
++ for(const x of list.slice(0,limit)){const b=action($('rows'),caption(x),()=>show(x,true));add(b,'span',labels[x.state]+' · '+x.kind);b.dataset.roll=x.roll}
++ $('more').hidden=list.length<=limit;
++ show(list.find(x=>x.roll===active)||list[0]);
++}
++function jump(i){reset();$('q').value=i;refresh();show(d.rows[i],true)}
++$('note').textContent=d.material_qualification.interpretation;
++$('role').textContent=d.role_boundary;
++for(const x of d.roles){link($('roles'),x.code||'Amendment text',x.text||x.pdf_url);link($('roles'),x.code?'Bill status':'Committee record',x.status_url||x.docket_url)}
++for(const i of [d.material_qualification.primary,...d.material_qualification.related,'2024517','202570'])action($('focus'),caption(d.rows[i]),()=>jump(i));
++$('q').oninput=$('kind').onchange=()=>{limit=25;refresh()};
++$('clear').onclick=()=>{reset();refresh()};
++$('more').onclick=()=>{limit+=25;refresh()};
++$('base').textContent='Frozen reader: '+d.artifact+' · Original: '+JSON.stringify(d.baseline)+' · Snapshot: '+d.pin;
++refresh();
++"""
++def render(model,pin,name):
++ def csp(s):return "'sha256-"+b64encode(sha256(s.encode()).digest()).decode()+"'"
++ data=json.dumps(model|{'pin':pin},ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
++ return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src {csp(CSS)}; script-src {csp(JS)}"><title>Political Fingerprint | {name} evidence review</title><style>{CSS}</style></head>
++<body><main><header><p class="eyebrow">Political Fingerprint / Analyst review · {model['cutoff']}</p><h1>{name}</h1>
++<p>1,949 House questions across two Congresses. Select a count to filter. A vote speaks to the motion, not every provision.</p>
++<div class="counts" id="counts"></div><small>Unjoined means outside this review, not irrelevant. Held sources cannot support a conclusion.</small></header>
++<section><p class="eyebrow">What qualifies the reading</p><p id="note"></p><nav id="focus"></nav>
++<details><summary>What the representative led</summary><p id="role"></p><nav id="roles"></nav></details></section>
++<div class="filters"><input type="search" id="q" aria-label="Find a question" placeholder="Bill, year + roll, amendment or term"><select id="kind" aria-label="Evidence category"><option value="">All evidence categories</option></select><button id="clear">Clear filters</button></div>
++<div class="grid"><section><p id="status" role="status"></p><div id="rows"></div><button id="more">Show 25 more</button></section><article id="pane" tabindex="-1" aria-live="polite"></article></div>
++<aside><small>Offline review only · {model['edition']} · No publication or ranking authority.</small><details><summary>Original and current fingerprints</summary><code id="base"></code></details></aside></main>
++<script type="application/json" id="packet">{data}</script><script>{JS}</script></body></html>"""
++
+diff --git a/local-preview/coverage-analyst/test_intake.py b/local-preview/coverage-analyst/test_intake.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/test_intake.py
+@@ -0,0 +1,62 @@
++import unittest,sqlite3,tempfile,sys,json,shutil
++from pathlib import Path
++from intake import *
++BASE=Path(__file__).resolve().parent
++SRC=BASE/'baseline'
++PROOF=BASE/'votes'
++class TestReadback(unittest.TestCase):
++ def setUp(self):
++  self.t=tempfile.TemporaryDirectory()
++  self.addCleanup(self.t.cleanup)
++  self.dir=Path(self.t.name);self.db=self.dir/'ledger.db'
++  self.m='F000477'
++ def test_import(self):
++  for m in NAMES:
++   h,hpin=import_record(self.db,m,SRC)
++   v,vpin=import_record(self.db,m,SRC,PROOF)
++   self.assertNotEqual(hpin,vpin)
++   held,h2=reopen(self.db,m,h)
++   verified,v2=reopen(self.db,m,v)
++   self.assertEqual((hpin,vpin),(h2,v2))
++   self.assertEqual(held['rows'][R]['state'],'hold')
++   self.assertNotIn('mark',held['rows'][R])
++   self.assertEqual(verified['rows'][R]['kind'],'Package context')
++   self.assertEqual(verified['rows'][R]['direct_weight'],0)
++   self.assertEqual(verified['rows'][R]['mark'],{'F000477':'Yea','M001184':'Nay'}[m])
++   self.assertEqual([k for k,x in verified['rows'].items() if held['rows'][k]!=x],[R])
++   self.assertEqual(verified['states']['hold'],3)
++   self.assertEqual(verified['states']['unjoined'],1703)
++   self.assertEqual(sum(x['kind']=='Package context' for x in verified['rows'].values()),6)
++   for attempt in [PROOF,None]:
++    with self.assertRaises(sqlite3.IntegrityError):import_record(self.db,m,SRC,attempt)
++   self.assertEqual(reopen(self.db,m,v)[1],vpin)
++ def test_missing_and_mixed(self):
++  for m in NAMES:
++   parts={k:(SRC/(m+'.'+k)).read_bytes() for k in PARTS}
++   for k in PARTS:
++    with self.assertRaises(ValueError):compile_record(m,parts|{k:parts[k]+b' '})
++   with self.assertRaises(ValueError):compile_record('M001184' if m=='F000477' else 'F000477',parts)
++   for k in STAGE:
++    with self.assertRaises(ValueError):compile_record(m,parts|{k:(PROOF/k).read_bytes()})
++ def test_stage(self):
++  files={k:(PROOF/k).read_bytes() for k in STAGE}
++  parts={k:(SRC/(self.m+'.'+k)).read_bytes() for k in PARTS}
++  q=next(x for x in map(json.loads,parts['queue.ndjson'].splitlines()) if x['roll']==R)
++  for patch in [{'member':'M001184'},{'roll':'202570'},{'question':'On Passage'},{'xml_sha':'bad'},{'measure':'H R 1968'}]:
++   with self.assertRaises(ValueError):reconstruct(self.m,q|patch,files)
++  for k,x,y in [('roll517.xml',b'F000477',b'M001184'),('roll517.xml',b'>Yea<',b'>Nay<'),('BILLS-118hr10545eh.htm',b'Engrossed in House (EH)',b'Enrolled (ENR)'),('BILLS-118hr10545eh.htm',b'March 31, 2025',b'April 1, 2025'),('BILLSTATUS-118hr10545.xml',b'Roll no. 517',b'Roll no. 516')]:
++   self.assertIn(x,files[k])
++   with self.assertRaises(ValueError):reconstruct(self.m,q,files|{k:files[k].replace(x,y)})
++ def test_corrupt(self):
++  edition,pin=import_record(self.db,self.m,SRC,PROOF)
++  with sqlite3.connect(self.db) as c:
++   data=json.loads(c.execute('select payload from snapshot').fetchone()[0])
++   data['rows'][R]['mark']='Nay'; blob=enc(data)
++   c.execute('update snapshot set payload=?,digest=?',(blob,digest(blob)))
++  with self.assertRaises(ValueError):reopen(self.db,self.m,edition)
++ def test_missing_saved_source(self):
++  edition,pin=import_record(self.db,self.m,SRC,PROOF)
++  with sqlite3.connect(self.db) as c:c.execute("delete from source where name='roll517.xml'")
++  with self.assertRaises(ValueError):reopen(self.db,self.m,edition)
++if __name__=='__main__':unittest.main()
++
+diff --git a/local-preview/coverage-analyst/browser.py b/local-preview/coverage-analyst/browser.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/browser.py
+@@ -0,0 +1,52 @@
++from playwright.sync_api import sync_playwright
++from pathlib import Path
++import tempfile,os
++from intake import *
++from readback import render
++BASE=Path(__file__).resolve().parent
++with tempfile.TemporaryDirectory() as td,sync_playwright() as p:
++ b=p.chromium.launch(executable_path=os.environ.get('CHROME','/tmp/chromium'),args=['--no-sandbox'])
++ for m in NAMES:
++  for proof in [None,BASE/'votes']:
++   db=Path(td)/'proof.db';edition,pin=import_record(db,m,BASE/'baseline',proof)
++   model,pin=reopen(db,m,edition);f=Path(td)/(m+edition+'.html')
++   f.write_text(render(model,pin,NAMES[m]))
++   for width in [390,1440]:
++    ctx=b.new_context(viewport={'width':width,'height':844})
++    fail=[];hits=[]
++    ctx.route('https://**',lambda r:r.abort())
++    ctx.on('request',lambda r:hits.append(r.url) if r.url.startswith('https:') else None)
++    q=ctx.new_page();q.on('pageerror',lambda e:fail.append(str(e)));q.goto(f.as_uri())
++    q.set_default_timeout(2500)
++    check=lambda: q.evaluate('document.documentElement.scrollWidth<=innerWidth')
++    pane=q.locator('#pane');q.locator('#counts button').first.wait_for()
++    assert not hits and check()
++    q.locator('#focus button').filter(has_text='Roll 517').click()
++    assert 'Roll 517' in pane.inner_text() and check()
++    if proof:
++     assert 'Division E §5105' in pane.inner_text() and 'PACKAGE CONTEXT' in pane.inner_text() and ('Yea' if m=='F000477' else 'Nay') in pane.inner_text()
++     for name in ['Clerk vote','Voted text','Bill status','Clerk XML']:
++      a=pane.get_by_role('link',name=name,exact=True)
++      url=a.get_attribute('href')
++      with ctx.expect_event('request',predicate=lambda r:r.url==url):a.click(no_wait_after=True)
++     assert len(hits)==4
++    else:assert 'Recorded mark' not in pane.inner_text() and 'No position inferred' in pane.inner_text()
++    q.locator('#counts button').filter(has_text='Held').click()
++    assert ('3 questions' if proof else '4 questions') in q.locator('#status').inner_text()
++    q.locator('#counts button').filter(has_text='Unjoined').click()
++    assert '1703 questions' in q.locator('#status').inner_text() and 'Recorded mark' not in pane.inner_text()
++    q.locator('#clear').click()
++    q.locator('#kind').select_option('Package context')
++    assert ('6 questions' if proof else '5 questions') in q.locator('#status').inner_text()
++    q.locator('#q').fill('H.R. 5371')
++    assert '2 questions' in q.locator('#status').inner_text()
++    for i,version in [('2025281','119hr5371eh'),('2025285','119hr5371eas')]:
++     q.locator('[data-roll="'+i+'"]').click()
++     assert version in pane.inner_text() and check()
++    q.locator('#q').fill('nonsense');assert 'No matching' in pane.inner_text()
++    q.locator('#focus button').first.click();assert model['material_qualification']['primary'] in q.locator('#q').input_value()
++    assert check() and not fail
++    print(m,edition,width,'passed',len(hits))
++    ctx.close()
++ b.close()
++
+diff --git a/local-preview/coverage-analyst/README.md b/local-preview/coverage-analyst/README.md
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/README.md
+@@ -0,0 +1,26 @@
++# Political Fingerprint | offline analyst coverage readback
++Not a public profile, ranking, evidence approval, device test, or release. This analyst-only intake reads the original per-member coverage outputs as-is. It neither changes the profile nor writes to a service. All six baseline inputs are frozen by digest. Only the supplied 2024 roll 517 evidence set is an allowed supplement. There is no arbitrary data upload path.
++
++## Fresh replay
++From this directory with Python 3.10+ (stdlib), use a new, local SQLite path. Check SHA256SUMS before running. Do not point at a service or existing application database.
++
++    sha256sum -c SHA256SUMS
++    python3 -m unittest -v test_intake
++    python3 intake.py review.db F000477 import baseline
++    python3 intake.py review.db F000477 read held-517 --roll 2024517
++    python3 intake.py review.db F000477 import baseline --proof votes
++    python3 intake.py review.db F000477 read verified-517 --html Foushee.html
++    python3 intake.py review.db M001184 import baseline --proof votes
++    python3 intake.py review.db M001184 read verified-517 --html Massie.html
++
++Open either export offline. Select a count to filter, enter the year and roll together (e.g. 2024517), search H.R. 5371 to check the two distinct texts, or choose a question under the contextual qualification. Each export holds only one representative’s coverage rows. Source links require network to open. For a separate scripted check use Playwright with CHROME pointing at a compatible Chromium executable: python3 browser.py. The script intercepts source requests offline; it does not test live reachability or count as a human reader.
++
++## Integrity and limits
++An import creates an immutable edition, never an update. A repeated import is refused, not merged. An omitted supplement creates an explicit analyst hold; a partial, changed, extra-keyed or incompatible submitted set is refused. The input directory is read only for the expected file names; unrelated files are ignored. Each read reconstitutes the exact stored member and edition from pinned inputs, checks saved bytes and digest, and refuses divergence. Use receipts.json for original, supplement, independent snapshots and export hashes. Do not edit or overwrite prior records or reuse the name of an existing export.
++
++The frozen reader had 242 reviewed + 3 held + 1,704 unjoined = 1,949 questions per representative. In held-517 the one new investigation is held rather than unjoined. In verified-517 the original 3 holds remain, 1,703 are outside these registers and 243 were reviewed (including explicit controls and 6 package contexts). Linked counts remain 40 for Foushee and 38 for Massie. No role is added to these counts. The readback describes the named motion only. “Whole-motion vote” does not give direct support to individual provisions. “Package context” labels the six specifically examined funding questions, not every bill with multiple provisions.
++
++Cold case: [Clerk roll 517](https://clerk.house.gov/Votes/2024517), [recorded action](https://www.govinfo.gov/bulkdata/BILLSTATUS/118/hr/BILLSTATUS-118hr10545.xml) and [House-engrossed text](https://www.govinfo.gov/content/pkg/BILLS-118hr10545eh/html/BILLS-118hr10545eh.htm). On December 20, 2024 the House voted to suspend the rules and pass H.R. 10545. Division E §5105 extended the temporary order’s date from December 31, 2024 to March 31, 2025. Foushee Yea and Massie Nay are marks on the package only. That provision differs from permanent statutory scheduling. No use of an enacted or introduced text as a proxy.
++
++The local output contains no editing, publication, scoring, holdout selection or action capability. A further reviewed supplement requires a new explicitly verified input contract. The cold case is not proof that an arbitrary new measure can safely use this contract.
++
