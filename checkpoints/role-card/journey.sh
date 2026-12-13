@@ -9,7 +9,10 @@ cp app/page.js app/layout.js app/globals.css "$work/app/"
 cp package.json jsconfig.json postcss.config.mjs next.config.mjs "$work/"
 case "${1:-roles}" in
   roles) journey=role-journey.mjs; cp tests/role-fixtures.mjs "$work/tests/" ;;
-  areas) journey=area-journey.mjs ;;
+  areas|cold)
+    journey=area-journey.mjs
+    if [ "$1" = cold ]; then journey=cold.mjs; fi
+    cp tests/area-controls.mjs "$work/tests/" ;;
   *) exit 2 ;;
 esac
 cp "tests/$journey" "$work/tests/"
