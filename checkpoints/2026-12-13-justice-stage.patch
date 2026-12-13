@@ -1,0 +1,320 @@
+UNRELEASED CHECKPOINT. Not a release and not applied to the repo app.
+December 13, 2026. Apply only on the exact portable Health renewal baseline from f534dd5cf780b27b7ca6bf9a2b93f55eae32a811, not main. The generated bundle and HTML rebuild separately.
+Restores two failed House amendment stages, member-specific votes, later House choices and law as separate evidence. The main seven actions, member leads and pattern index stay unchanged.
+Output HTML SHA-256 3475beba063f7f01eaf118c51a103d28c9dd70b48c07d905e0c071fa6c37b01c.
+
+SHA-256 preimage (- means new file), postimage, path:
+c2181ca2d6a28f3eed1edf49a7b3b190d2514c06771b852b3d98c963510cdb98 49b97312ea71d2c2533be488207ed3eafdc7fe89a26c07c4a4e5e0d9f5052a8d local-preview/education-native/justice.json
+06f04eaf2d6607fb8d2da971d4fc4a5d3a0f40f277f5fd91e20362c983eb2fb4 4c71193724b942bb0b78efdc5ae8cd9151aa15b8b6cdadfc3ab89d462859651a local-preview/education-native/justice.mjs
+- 70b492d18af9b6d7c10dc353d8d066a45449ac1328a5ce7489eaa3e6384b0b13 local-preview/education-native/justice-certification.test.mjs
+
+diff --git a/local-preview/education-native/justice.json b/local-preview/education-native/justice.json
+--- a/local-preview/education-native/justice.json
++++ b/local-preview/education-native/justice.json
+@@ -1,214 +1 @@
+-{
+-  "actions": [
+-    {
+-      "id": "2023237",
+-      "bill": "H.R. 467",
+-      "date": "2023-05-25",
+-      "question": "House passage",
+-      "vote_url": "https://clerk.house.gov/Votes/2023237",
+-      "text_url": "https://www.govinfo.gov/content/pkg/BILLS-118hr467eh/html/BILLS-118hr467eh.htm",
+-      "episode_id": "halt-118",
+-      "source_version": "BILLS-118hr467eh",
+-      "clerk_sha256": "4dd64e83c4ba27e851e1560b976917d78c341de2565cb09017e350cbc41b551e",
+-      "text_sha256": "31830b6267d50ac9ffe5ca2e4558cece8f662495b93c2f41436918d71815836b",
+-      "motion": "On Passage",
+-      "result": "Passed",
+-      "action_type": "floor-passage"
+-    },
+-    {
+-      "id": "202533",
+-      "bill": "H.R. 27",
+-      "date": "2025-02-06",
+-      "question": "House passage",
+-      "vote_url": "https://clerk.house.gov/Votes/202533",
+-      "text_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr27eh/html/BILLS-119hr27eh.htm",
+-      "episode_id": "halt-119",
+-      "source_version": "BILLS-119hr27eh",
+-      "clerk_sha256": "4a80b21218bff211341f5379245accfa4b565df43bb22647803b9c815988580e",
+-      "text_sha256": "84ee3b06f0e5fee28cb6f8f4d9ebc0581b6154296dafe9dbe303d0fc249c89de",
+-      "motion": "On Passage",
+-      "result": "Passed",
+-      "action_type": "floor-passage"
+-    },
+-    {
+-      "id": "2025166",
+-      "bill": "S. 331",
+-      "date": "2025-06-12",
+-      "question": "House passage",
+-      "vote_url": "https://clerk.house.gov/Votes/2025166",
+-      "text_url": "https://www.govinfo.gov/content/pkg/BILLS-119s331es/html/BILLS-119s331es.htm",
+-      "episode_id": "halt-119",
+-      "source_version": "BILLS-119s331es",
+-      "clerk_sha256": "063b2945c4bbe296a055eddbb0b1283b1d7a5d6c951c691e0c947bd785421e54",
+-      "text_sha256": "0e4e3a2c580f475c96c826dfe1b368ee1456dd634252d478b0e70e503c41eac4",
+-      "motion": "On Passage",
+-      "result": "Passed",
+-      "action_type": "floor-passage",
+-      "law_id": "119-26",
+-      "law_url": "https://www.govinfo.gov/app/details/PLAW-119publ26",
+-      "law_sha256": "cea195ecdf60d4a2447ef43c22b81c4ee2e577f19a338d78a968f68dbeeb5b24"
+-    },
+-    {
+-      "id": "202532",
+-      "bill": "H.R. 27",
+-      "date": "2025-02-06",
+-      "question": "Effective-date amendment",
+-      "vote_url": "https://clerk.house.gov/Votes/202532",
+-      "text_url": "https://www.govinfo.gov/content/pkg/CREC-2025-02-06/html/CREC-2025-02-06-pt1-PgH520-3.htm",
+-      "episode_id": "halt-119",
+-      "source_version": "CREC-2025-02-06-pt1-PgH520-3",
+-      "clerk_sha256": "1adcbb0b005e6734acfc4f95ab5d3247073423ffd3ee9ae58b963a0ddaf40e89",
+-      "text_sha256": "53c28ec37327d020976dd51f31a3c060323875606f3f21baa332f5b2399273a2",
+-      "motion": "On Agreeing to the Amendment",
+-      "result": "Failed",
+-      "action_type": "floor-amendment",
+-      "amendment_author": "Trahan of Massachusetts Part B Amendment No. 2",
+-      "clerk_amendment_num": "1"
+-    },
+-    {
+-      "id": "202568",
+-      "bill": "H.R. 1156",
+-      "date": "2025-03-11",
+-      "question": "House passage",
+-      "vote_url": "https://clerk.house.gov/Votes/202568",
+-      "text_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr1156eh/html/BILLS-119hr1156eh.htm",
+-      "episode_id": "fraud-119",
+-      "source_version": "BILLS-119hr1156eh",
+-      "clerk_sha256": "12fdf9208322b25ce8ee6658c87964f5dd1f083bf38b02c7d6020c4f5523447f",
+-      "text_sha256": "f0f8a9badaaab8ef94f34a68ace23f8b525bd6f95d1b6c6db14d9847cd5f5ce6",
+-      "motion": "On Passage",
+-      "result": "Passed",
+-      "action_type": "floor-passage"
+-    },
+-    {
+-      "id": "2026284",
+-      "bill": "S. 307",
+-      "date": "2026-08-31",
+-      "question": "House passage",
+-      "vote_url": "https://clerk.house.gov/Votes/2026284",
+-      "text_url": "https://www.govinfo.gov/content/pkg/CREC-2026-08-31/html/CREC-2026-08-31-pt1-PgH5268.htm",
+-      "episode_id": "staff-119",
+-      "source_version": "CREC-2026-08-31-pt1-PgH5268",
+-      "clerk_sha256": "ba3e1e7b046eb223e5f263bc73dd7fcbedae8282b510400d2cf1c1c2f8605787",
+-      "text_sha256": "29b5d7428103a525a0a45034fca2a8d10ae136c9252bc82e1f10c2cb0a5393c6",
+-      "motion": "On Motion to Suspend the Rules and Pass",
+-      "result": "Passed",
+-      "action_type": "floor-passage",
+-      "law_id": "119-110",
+-      "law_url": "https://www.govinfo.gov/content/pkg/PLAW-119publ110/html/PLAW-119publ110.htm",
+-      "law_sha256": "2fa19e9d5b8decbe3caf4672b7dae55d94cae52021519549ed32d74559dcd099"
+-    },
+-    {
+-      "id": "2024220",
+-      "bill": "H.R. 3019",
+-      "date": "2024-05-21",
+-      "question": "House passage",
+-      "vote_url": "https://clerk.house.gov/Votes/2024220",
+-      "text_url": "https://www.govinfo.gov/content/pkg/BILLS-118hr3019eh/html/BILLS-118hr3019eh.htm",
+-      "episode_id": "oversight-118",
+-      "source_version": "BILLS-118hr3019eh",
+-      "clerk_sha256": "d62523d44c2f412c8ac4945f6cfe384326fa34a0c1d3601e4e104688b172c1c9",
+-      "text_sha256": "801f8f75ffad364c89222ce2cc53777515b3a4e32a375fc2aa80330d958be427",
+-      "motion": "On Motion to Suspend the Rules and Pass, as Amended",
+-      "result": "Passed",
+-      "action_type": "floor-passage",
+-      "law_id": "118-71",
+-      "law_url": "https://www.govinfo.gov/content/pkg/PLAW-118publ71/html/PLAW-118publ71.htm",
+-      "law_sha256": "7ffe95794b848ae794ca8ad11378ae9ffc5ac40bf6fa0c26b4685808c0fcff7b"
+-    }
+-  ],
+-  "members": {
+-    "F000477": {
+-      "votes": [
+-        {
+-          "action_id": "2023237",
+-          "member_id": "F000477",
+-          "status": "Nay",
+-          "clerk_sha256": "4dd64e83c4ba27e851e1560b976917d78c341de2565cb09017e350cbc41b551e"
+-        },
+-        {
+-          "action_id": "202533",
+-          "member_id": "F000477",
+-          "status": "Nay",
+-          "clerk_sha256": "4a80b21218bff211341f5379245accfa4b565df43bb22647803b9c815988580e"
+-        },
+-        {
+-          "action_id": "2025166",
+-          "member_id": "F000477",
+-          "status": "Yea",
+-          "clerk_sha256": "063b2945c4bbe296a055eddbb0b1283b1d7a5d6c951c691e0c947bd785421e54"
+-        },
+-        {
+-          "action_id": "202532",
+-          "member_id": "F000477",
+-          "status": "Yea",
+-          "clerk_sha256": "1adcbb0b005e6734acfc4f95ab5d3247073423ffd3ee9ae58b963a0ddaf40e89"
+-        },
+-        {
+-          "action_id": "202568",
+-          "member_id": "F000477",
+-          "status": "Nay",
+-          "clerk_sha256": "12fdf9208322b25ce8ee6658c87964f5dd1f083bf38b02c7d6020c4f5523447f"
+-        },
+-        {
+-          "action_id": "2026284",
+-          "member_id": "F000477",
+-          "status": "Yea",
+-          "clerk_sha256": "ba3e1e7b046eb223e5f263bc73dd7fcbedae8282b510400d2cf1c1c2f8605787"
+-        },
+-        {
+-          "action_id": "2024220",
+-          "member_id": "F000477",
+-          "status": "Yea",
+-          "clerk_sha256": "d62523d44c2f412c8ac4945f6cfe384326fa34a0c1d3601e4e104688b172c1c9"
+-        }
+-      ]
+-    },
+-    "M001184": {
+-      "votes": [
+-        {
+-          "action_id": "2023237",
+-          "member_id": "M001184",
+-          "status": "Nay",
+-          "clerk_sha256": "4dd64e83c4ba27e851e1560b976917d78c341de2565cb09017e350cbc41b551e"
+-        },
+-        {
+-          "action_id": "202533",
+-          "member_id": "M001184",
+-          "status": "Nay",
+-          "clerk_sha256": "4a80b21218bff211341f5379245accfa4b565df43bb22647803b9c815988580e"
+-        },
+-        {
+-          "action_id": "2025166",
+-          "member_id": "M001184",
+-          "status": "Nay",
+-          "clerk_sha256": "063b2945c4bbe296a055eddbb0b1283b1d7a5d6c951c691e0c947bd785421e54"
+-        },
+-        {
+-          "action_id": "202532",
+-          "member_id": "M001184",
+-          "status": "Nay",
+-          "clerk_sha256": "1adcbb0b005e6734acfc4f95ab5d3247073423ffd3ee9ae58b963a0ddaf40e89"
+-        },
+-        {
+-          "action_id": "202568",
+-          "member_id": "M001184",
+-          "status": "Yea",
+-          "clerk_sha256": "12fdf9208322b25ce8ee6658c87964f5dd1f083bf38b02c7d6020c4f5523447f"
+-        },
+-        {
+-          "action_id": "2026284",
+-          "member_id": "M001184",
+-          "status": "Yea",
+-          "clerk_sha256": "ba3e1e7b046eb223e5f263bc73dd7fcbedae8282b510400d2cf1c1c2f8605787"
+-        },
+-        {
+-          "action_id": "2024220",
+-          "member_id": "M001184",
+-          "status": "Not Voting",
+-          "clerk_sha256": "d62523d44c2f412c8ac4945f6cfe384326fa34a0c1d3601e4e104688b172c1c9"
+-        }
+-      ]
+-    }
+-  }
+-}
++{"actions":[{"id":"2023237","bill":"H.R. 467","date":"2023-05-25","question":"House passage","vote_url":"https://clerk.house.gov/Votes/2023237","text_url":"https://www.govinfo.gov/content/pkg/BILLS-118hr467eh/html/BILLS-118hr467eh.htm","episode_id":"halt-118","source_version":"BILLS-118hr467eh","clerk_sha256":"4dd64e83c4ba27e851e1560b976917d78c341de2565cb09017e350cbc41b551e","text_sha256":"31830b6267d50ac9ffe5ca2e4558cece8f662495b93c2f41436918d71815836b","motion":"On Passage","result":"Passed","action_type":"floor-passage"},{"id":"202533","bill":"H.R. 27","date":"2025-02-06","question":"House passage","vote_url":"https://clerk.house.gov/Votes/202533","text_url":"https://www.govinfo.gov/content/pkg/BILLS-119hr27eh/html/BILLS-119hr27eh.htm","episode_id":"halt-119","source_version":"BILLS-119hr27eh","clerk_sha256":"4a80b21218bff211341f5379245accfa4b565df43bb22647803b9c815988580e","text_sha256":"84ee3b06f0e5fee28cb6f8f4d9ebc0581b6154296dafe9dbe303d0fc249c89de","motion":"On Passage","result":"Passed","action_type":"floor-passage"},{"id":"2025166","bill":"S. 331","date":"2025-06-12","question":"House passage","vote_url":"https://clerk.house.gov/Votes/2025166","text_url":"https://www.govinfo.gov/content/pkg/BILLS-119s331es/html/BILLS-119s331es.htm","episode_id":"halt-119","source_version":"BILLS-119s331es","clerk_sha256":"063b2945c4bbe296a055eddbb0b1283b1d7a5d6c951c691e0c947bd785421e54","text_sha256":"0e4e3a2c580f475c96c826dfe1b368ee1456dd634252d478b0e70e503c41eac4","motion":"On Passage","result":"Passed","action_type":"floor-passage","law_id":"119-26","law_url":"https://www.govinfo.gov/app/details/PLAW-119publ26","law_sha256":"cea195ecdf60d4a2447ef43c22b81c4ee2e577f19a338d78a968f68dbeeb5b24"},{"id":"202532","bill":"H.R. 27","date":"2025-02-06","question":"Effective-date amendment","vote_url":"https://clerk.house.gov/Votes/202532","text_url":"https://www.govinfo.gov/content/pkg/CREC-2025-02-06/html/CREC-2025-02-06-pt1-PgH520-3.htm","episode_id":"halt-119","source_version":"CREC-2025-02-06-pt1-PgH520-3","clerk_sha256":"1adcbb0b005e6734acfc4f95ab5d3247073423ffd3ee9ae58b963a0ddaf40e89","text_sha256":"53c28ec37327d020976dd51f31a3c060323875606f3f21baa332f5b2399273a2","motion":"On Agreeing to the Amendment","result":"Failed","action_type":"floor-amendment","amendment_author":"Trahan of Massachusetts Part B Amendment No. 2","clerk_amendment_num":"1"},{"id":"202568","bill":"H.R. 1156","date":"2025-03-11","question":"House passage","vote_url":"https://clerk.house.gov/Votes/202568","text_url":"https://www.govinfo.gov/content/pkg/BILLS-119hr1156eh/html/BILLS-119hr1156eh.htm","episode_id":"fraud-119","source_version":"BILLS-119hr1156eh","clerk_sha256":"12fdf9208322b25ce8ee6658c87964f5dd1f083bf38b02c7d6020c4f5523447f","text_sha256":"f0f8a9badaaab8ef94f34a68ace23f8b525bd6f95d1b6c6db14d9847cd5f5ce6","motion":"On Passage","result":"Passed","action_type":"floor-passage"},{"id":"2026284","bill":"S. 307","date":"2026-08-31","question":"House passage","vote_url":"https://clerk.house.gov/Votes/2026284","text_url":"https://www.govinfo.gov/content/pkg/CREC-2026-08-31/html/CREC-2026-08-31-pt1-PgH5268.htm","episode_id":"staff-119","source_version":"CREC-2026-08-31-pt1-PgH5268","clerk_sha256":"ba3e1e7b046eb223e5f263bc73dd7fcbedae8282b510400d2cf1c1c2f8605787","text_sha256":"29b5d7428103a525a0a45034fca2a8d10ae136c9252bc82e1f10c2cb0a5393c6","motion":"On Motion to Suspend the Rules and Pass","result":"Passed","action_type":"floor-passage","law_id":"119-110","law_url":"https://www.govinfo.gov/content/pkg/PLAW-119publ110/html/PLAW-119publ110.htm","law_sha256":"2fa19e9d5b8decbe3caf4672b7dae55d94cae52021519549ed32d74559dcd099"},{"id":"2024220","bill":"H.R. 3019","date":"2024-05-21","question":"House passage","vote_url":"https://clerk.house.gov/Votes/2024220","text_url":"https://www.govinfo.gov/content/pkg/BILLS-118hr3019eh/html/BILLS-118hr3019eh.htm","episode_id":"oversight-118","source_version":"BILLS-118hr3019eh","clerk_sha256":"d62523d44c2f412c8ac4945f6cfe384326fa34a0c1d3601e4e104688b172c1c9","text_sha256":"801f8f75ffad364c89222ce2cc53777515b3a4e32a375fc2aa80330d958be427","motion":"On Motion to Suspend the Rules and Pass, as Amended","result":"Passed","action_type":"floor-passage","law_id":"118-71","law_url":"https://www.govinfo.gov/content/pkg/PLAW-118publ71/html/PLAW-118publ71.htm","law_sha256":"7ffe95794b848ae794ca8ad11378ae9ffc5ac40bf6fa0c26b4685808c0fcff7b"}],"members":{"F000477":{"votes":[{"action_id":"2023237","member_id":"F000477","status":"Nay","clerk_sha256":"4dd64e83c4ba27e851e1560b976917d78c341de2565cb09017e350cbc41b551e"},{"action_id":"202533","member_id":"F000477","status":"Nay","clerk_sha256":"4a80b21218bff211341f5379245accfa4b565df43bb22647803b9c815988580e"},{"action_id":"2025166","member_id":"F000477","status":"Yea","clerk_sha256":"063b2945c4bbe296a055eddbb0b1283b1d7a5d6c951c691e0c947bd785421e54"},{"action_id":"202532","member_id":"F000477","status":"Yea","clerk_sha256":"1adcbb0b005e6734acfc4f95ab5d3247073423ffd3ee9ae58b963a0ddaf40e89"},{"action_id":"202568","member_id":"F000477","status":"Nay","clerk_sha256":"12fdf9208322b25ce8ee6658c87964f5dd1f083bf38b02c7d6020c4f5523447f"},{"action_id":"2026284","member_id":"F000477","status":"Yea","clerk_sha256":"ba3e1e7b046eb223e5f263bc73dd7fcbedae8282b510400d2cf1c1c2f8605787"},{"action_id":"2024220","member_id":"F000477","status":"Yea","clerk_sha256":"d62523d44c2f412c8ac4945f6cfe384326fa34a0c1d3601e4e104688b172c1c9"}]},"M001184":{"votes":[{"action_id":"2023237","member_id":"M001184","status":"Nay","clerk_sha256":"4dd64e83c4ba27e851e1560b976917d78c341de2565cb09017e350cbc41b551e"},{"action_id":"202533","member_id":"M001184","status":"Nay","clerk_sha256":"4a80b21218bff211341f5379245accfa4b565df43bb22647803b9c815988580e"},{"action_id":"2025166","member_id":"M001184","status":"Nay","clerk_sha256":"063b2945c4bbe296a055eddbb0b1283b1d7a5d6c951c691e0c947bd785421e54"},{"action_id":"202532","member_id":"M001184","status":"Nay","clerk_sha256":"1adcbb0b005e6734acfc4f95ab5d3247073423ffd3ee9ae58b963a0ddaf40e89"},{"action_id":"202568","member_id":"M001184","status":"Yea","clerk_sha256":"12fdf9208322b25ce8ee6658c87964f5dd1f083bf38b02c7d6020c4f5523447f"},{"action_id":"2026284","member_id":"M001184","status":"Yea","clerk_sha256":"ba3e1e7b046eb223e5f263bc73dd7fcbedae8282b510400d2cf1c1c2f8605787"},{"action_id":"2024220","member_id":"M001184","status":"Not Voting","clerk_sha256":"d62523d44c2f412c8ac4945f6cfe384326fa34a0c1d3601e4e104688b172c1c9"}]}},"certifications":{"F000477":[{"bill":"118hr467","member":"F000477","mark":"Aye","clerk":"https://clerk.house.gov/Votes/2023236","text":"https://www.govinfo.gov/content/pkg/CREC-2023-05-25/html/CREC-2023-05-25-pt1-PgH2602-7.htm","amendment":"Pettersen of Colorado Amendment No. 3","stage":"118hamdt184","locator":"H2604","question":"On Agreeing to the Amendment","outcome":"Failed","xml_sha":"b983ffc2f15fc7b6be430d7caa8214152032f513ce3c9c09ae198b91232d6623","text_sha":"208c59a2e8258873e01c698ae1e1f8c29ef6e520c374fe4d94e5afc13fe7c846","roll":"2023236","day":"2023-05-25","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"119hr27","member":"F000477","mark":"Yea","clerk":"https://clerk.house.gov/Votes/202532","text":"https://www.govinfo.gov/content/pkg/CREC-2025-02-06/html/CREC-2025-02-06-pt1-PgH520-3.htm","amendment":"Trahan of Massachusetts Part B Amendment No. 2","stage":"CREC-2025-02-06-pt1-PgH520-3","locator":"H532 Trahan Part B 2","question":"On Agreeing to the Amendment","outcome":"Failed","xml_sha":"1adcbb0b005e6734acfc4f95ab5d3247073423ffd3ee9ae58b963a0ddaf40e89","text_sha":"53c28ec37327d020976dd51f31a3c060323875606f3f21baa332f5b2399273a2","roll":"202532","day":"2025-02-06","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"118hr467","member":"F000477","mark":"Nay","clerk":"https://clerk.house.gov/Votes/2023237","text":"https://www.govinfo.gov/content/pkg/BILLS-118hr467eh/html/BILLS-118hr467eh.htm","amendment":null,"stage":"BILLS-118hr467eh","locator":"§2","question":"On Passage","outcome":"Passed","xml_sha":"4dd64e83c4ba27e851e1560b976917d78c341de2565cb09017e350cbc41b551e","text_sha":"31830b6267d50ac9ffe5ca2e4558cece8f662495b93c2f41436918d71815836b","roll":"2023237","day":"2023-05-25","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"119hr27","member":"F000477","mark":"Nay","clerk":"https://clerk.house.gov/Votes/202533","text":"https://www.govinfo.gov/content/pkg/BILLS-119hr27eh/html/BILLS-119hr27eh.htm","amendment":null,"stage":"BILLS-119hr27eh","locator":"§2","question":"On Passage","outcome":"Passed","xml_sha":"4a80b21218bff211341f5379245accfa4b565df43bb22647803b9c815988580e","text_sha":"84ee3b06f0e5fee28cb6f8f4d9ebc0581b6154296dafe9dbe303d0fc249c89de","roll":"202533","day":"2025-02-06","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"119s331","member":"F000477","mark":"Yea","clerk":"https://clerk.house.gov/Votes/2025166","text":"https://www.govinfo.gov/content/pkg/BILLS-119s331es/html/BILLS-119s331es.htm","amendment":null,"stage":"BILLS-119s331es","locator":"§2","question":"On Passage","outcome":"Passed","xml_sha":"063b2945c4bbe296a055eddbb0b1283b1d7a5d6c951c691e0c947bd785421e54","text_sha":"0e4e3a2c580f475c96c826dfe1b368ee1456dd634252d478b0e70e503c41eac4","roll":"2025166","day":"2025-06-12","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"}],"M001184":[{"bill":"118hr467","member":"M001184","mark":"No","clerk":"https://clerk.house.gov/Votes/2023236","text":"https://www.govinfo.gov/content/pkg/CREC-2023-05-25/html/CREC-2023-05-25-pt1-PgH2602-7.htm","amendment":"Pettersen of Colorado Amendment No. 3","stage":"118hamdt184","locator":"H2604","question":"On Agreeing to the Amendment","outcome":"Failed","xml_sha":"b983ffc2f15fc7b6be430d7caa8214152032f513ce3c9c09ae198b91232d6623","text_sha":"208c59a2e8258873e01c698ae1e1f8c29ef6e520c374fe4d94e5afc13fe7c846","roll":"2023236","day":"2023-05-25","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"119hr27","member":"M001184","mark":"Nay","clerk":"https://clerk.house.gov/Votes/202532","text":"https://www.govinfo.gov/content/pkg/CREC-2025-02-06/html/CREC-2025-02-06-pt1-PgH520-3.htm","amendment":"Trahan of Massachusetts Part B Amendment No. 2","stage":"CREC-2025-02-06-pt1-PgH520-3","locator":"H532 Trahan Part B 2","question":"On Agreeing to the Amendment","outcome":"Failed","xml_sha":"1adcbb0b005e6734acfc4f95ab5d3247073423ffd3ee9ae58b963a0ddaf40e89","text_sha":"53c28ec37327d020976dd51f31a3c060323875606f3f21baa332f5b2399273a2","roll":"202532","day":"2025-02-06","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"118hr467","member":"M001184","mark":"Nay","clerk":"https://clerk.house.gov/Votes/2023237","text":"https://www.govinfo.gov/content/pkg/BILLS-118hr467eh/html/BILLS-118hr467eh.htm","amendment":null,"stage":"BILLS-118hr467eh","locator":"§2","question":"On Passage","outcome":"Passed","xml_sha":"4dd64e83c4ba27e851e1560b976917d78c341de2565cb09017e350cbc41b551e","text_sha":"31830b6267d50ac9ffe5ca2e4558cece8f662495b93c2f41436918d71815836b","roll":"2023237","day":"2023-05-25","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"119hr27","member":"M001184","mark":"Nay","clerk":"https://clerk.house.gov/Votes/202533","text":"https://www.govinfo.gov/content/pkg/BILLS-119hr27eh/html/BILLS-119hr27eh.htm","amendment":null,"stage":"BILLS-119hr27eh","locator":"§2","question":"On Passage","outcome":"Passed","xml_sha":"4a80b21218bff211341f5379245accfa4b565df43bb22647803b9c815988580e","text_sha":"84ee3b06f0e5fee28cb6f8f4d9ebc0581b6154296dafe9dbe303d0fc249c89de","roll":"202533","day":"2025-02-06","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"119s331","member":"M001184","mark":"Nay","clerk":"https://clerk.house.gov/Votes/2025166","text":"https://www.govinfo.gov/content/pkg/BILLS-119s331es/html/BILLS-119s331es.htm","amendment":null,"stage":"BILLS-119s331es","locator":"§2","question":"On Passage","outcome":"Passed","xml_sha":"063b2945c4bbe296a055eddbb0b1283b1d7a5d6c951c691e0c947bd785421e54","text_sha":"0e4e3a2c580f475c96c826dfe1b368ee1456dd634252d478b0e70e503c41eac4","roll":"2025166","day":"2025-06-12","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"}]}}
+diff --git a/local-preview/education-native/justice.mjs b/local-preview/education-native/justice.mjs
+--- a/local-preview/education-native/justice.mjs
++++ b/local-preview/education-native/justice.mjs
+@@ -55,6 +55,37 @@
+   };
+ }
+ 
++
++// This lookback belongs only to the amendment episode, not the seven-row record.
++const conditionPins = {"F000477":[{"bill":"118hr467","member":"F000477","mark":"Aye","clerk":"https://clerk.house.gov/Votes/2023236","text":"https://www.govinfo.gov/content/pkg/CREC-2023-05-25/html/CREC-2023-05-25-pt1-PgH2602-7.htm","amendment":"Pettersen of Colorado Amendment No. 3","stage":"118hamdt184","locator":"H2604","question":"On Agreeing to the Amendment","outcome":"Failed","xml_sha":"b983ffc2f15fc7b6be430d7caa8214152032f513ce3c9c09ae198b91232d6623","text_sha":"208c59a2e8258873e01c698ae1e1f8c29ef6e520c374fe4d94e5afc13fe7c846","roll":"2023236","day":"2023-05-25","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"119hr27","member":"F000477","mark":"Yea","clerk":"https://clerk.house.gov/Votes/202532","text":"https://www.govinfo.gov/content/pkg/CREC-2025-02-06/html/CREC-2025-02-06-pt1-PgH520-3.htm","amendment":"Trahan of Massachusetts Part B Amendment No. 2","stage":"CREC-2025-02-06-pt1-PgH520-3","locator":"H532 Trahan Part B 2","question":"On Agreeing to the Amendment","outcome":"Failed","xml_sha":"1adcbb0b005e6734acfc4f95ab5d3247073423ffd3ee9ae58b963a0ddaf40e89","text_sha":"53c28ec37327d020976dd51f31a3c060323875606f3f21baa332f5b2399273a2","roll":"202532","day":"2025-02-06","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"118hr467","member":"F000477","mark":"Nay","clerk":"https://clerk.house.gov/Votes/2023237","text":"https://www.govinfo.gov/content/pkg/BILLS-118hr467eh/html/BILLS-118hr467eh.htm","amendment":null,"stage":"BILLS-118hr467eh","locator":"§2","question":"On Passage","outcome":"Passed","xml_sha":"4dd64e83c4ba27e851e1560b976917d78c341de2565cb09017e350cbc41b551e","text_sha":"31830b6267d50ac9ffe5ca2e4558cece8f662495b93c2f41436918d71815836b","roll":"2023237","day":"2023-05-25","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"119hr27","member":"F000477","mark":"Nay","clerk":"https://clerk.house.gov/Votes/202533","text":"https://www.govinfo.gov/content/pkg/BILLS-119hr27eh/html/BILLS-119hr27eh.htm","amendment":null,"stage":"BILLS-119hr27eh","locator":"§2","question":"On Passage","outcome":"Passed","xml_sha":"4a80b21218bff211341f5379245accfa4b565df43bb22647803b9c815988580e","text_sha":"84ee3b06f0e5fee28cb6f8f4d9ebc0581b6154296dafe9dbe303d0fc249c89de","roll":"202533","day":"2025-02-06","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"119s331","member":"F000477","mark":"Yea","clerk":"https://clerk.house.gov/Votes/2025166","text":"https://www.govinfo.gov/content/pkg/BILLS-119s331es/html/BILLS-119s331es.htm","amendment":null,"stage":"BILLS-119s331es","locator":"§2","question":"On Passage","outcome":"Passed","xml_sha":"063b2945c4bbe296a055eddbb0b1283b1d7a5d6c951c691e0c947bd785421e54","text_sha":"0e4e3a2c580f475c96c826dfe1b368ee1456dd634252d478b0e70e503c41eac4","roll":"2025166","day":"2025-06-12","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"}],"M001184":[{"bill":"118hr467","member":"M001184","mark":"No","clerk":"https://clerk.house.gov/Votes/2023236","text":"https://www.govinfo.gov/content/pkg/CREC-2023-05-25/html/CREC-2023-05-25-pt1-PgH2602-7.htm","amendment":"Pettersen of Colorado Amendment No. 3","stage":"118hamdt184","locator":"H2604","question":"On Agreeing to the Amendment","outcome":"Failed","xml_sha":"b983ffc2f15fc7b6be430d7caa8214152032f513ce3c9c09ae198b91232d6623","text_sha":"208c59a2e8258873e01c698ae1e1f8c29ef6e520c374fe4d94e5afc13fe7c846","roll":"2023236","day":"2023-05-25","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"119hr27","member":"M001184","mark":"Nay","clerk":"https://clerk.house.gov/Votes/202532","text":"https://www.govinfo.gov/content/pkg/CREC-2025-02-06/html/CREC-2025-02-06-pt1-PgH520-3.htm","amendment":"Trahan of Massachusetts Part B Amendment No. 2","stage":"CREC-2025-02-06-pt1-PgH520-3","locator":"H532 Trahan Part B 2","question":"On Agreeing to the Amendment","outcome":"Failed","xml_sha":"1adcbb0b005e6734acfc4f95ab5d3247073423ffd3ee9ae58b963a0ddaf40e89","text_sha":"53c28ec37327d020976dd51f31a3c060323875606f3f21baa332f5b2399273a2","roll":"202532","day":"2025-02-06","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"118hr467","member":"M001184","mark":"Nay","clerk":"https://clerk.house.gov/Votes/2023237","text":"https://www.govinfo.gov/content/pkg/BILLS-118hr467eh/html/BILLS-118hr467eh.htm","amendment":null,"stage":"BILLS-118hr467eh","locator":"§2","question":"On Passage","outcome":"Passed","xml_sha":"4dd64e83c4ba27e851e1560b976917d78c341de2565cb09017e350cbc41b551e","text_sha":"31830b6267d50ac9ffe5ca2e4558cece8f662495b93c2f41436918d71815836b","roll":"2023237","day":"2023-05-25","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"119hr27","member":"M001184","mark":"Nay","clerk":"https://clerk.house.gov/Votes/202533","text":"https://www.govinfo.gov/content/pkg/BILLS-119hr27eh/html/BILLS-119hr27eh.htm","amendment":null,"stage":"BILLS-119hr27eh","locator":"§2","question":"On Passage","outcome":"Passed","xml_sha":"4a80b21218bff211341f5379245accfa4b565df43bb22647803b9c815988580e","text_sha":"84ee3b06f0e5fee28cb6f8f4d9ebc0581b6154296dafe9dbe303d0fc249c89de","roll":"202533","day":"2025-02-06","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"},{"bill":"119s331","member":"M001184","mark":"Nay","clerk":"https://clerk.house.gov/Votes/2025166","text":"https://www.govinfo.gov/content/pkg/BILLS-119s331es/html/BILLS-119s331es.htm","amendment":null,"stage":"BILLS-119s331es","locator":"§2","question":"On Passage","outcome":"Passed","xml_sha":"063b2945c4bbe296a055eddbb0b1283b1d7a5d6c951c691e0c947bd785421e54","text_sha":"0e4e3a2c580f475c96c826dfe1b368ee1456dd634252d478b0e70e503c41eac4","roll":"2025166","day":"2025-06-12","scope":"323277046171a62706f4e06d9134671c4432aa87c468f75e0da0c13aaf6e3b1a"}]};
++function certification(data,id,approved) {
++  const {amendment,bill2023,house2025,senate2025}=approved;
++  const prior=single(amendment,'amendment','A separate choice: require an overdose-death certification?');
++  const rows=data.certifications?.[id], pinsForMember=conditionPins[id];
++  if (!Array.isArray(rows) || rows.length!==5 ||
++      !pinsForMember.every((p,i)=>sameFields(rows[i],p))) return prior;
++  if (![amendment,bill2023,house2025,senate2025].every((a,i)=>{
++    const r=rows[i+1];
++    return r.roll===a.id && r.mark===a.status && r.clerk===a.vote_url && r.text===a.text_url &&
++      r.xml_sha===a.clerk_sha256 && r.text_sha===a.text_sha256 && r.day===a.date &&
++      r.question===a.motion && r.outcome===a.result;
++  })) return prior;
++  const [early,later]=rows;
++  return {...prior,
++    member_record:later.mark+' on the 2025 amendment to H.R. 27. Earlier comparison outside the seven listed actions: '+early.mark+' on the 2023 amendment to H.R. 467.',
++    what_would_change:'Under both proposals, the HHS Secretary and Attorney General would have to predict fewer overdose deaths before the bill could take effect. In 2023, Pettersen proposed adding a condition that each certify that prediction, leaving the existing enactment clause in place. In 2025, Trahan proposed replacing that clause with a joint certification in the Federal Register. Each amendment failed.',
++    outcome:'Both bills passed the House without the condition. Neither became law.',
++    context_and_caveats:'The House votes on passage were separate: H.R. 467 ('+bill2023.status+'), H.R. 27 ('+house2025.status+'), and the Senate bill S. 331 ('+senate2025.status+'). Only S. 331 became law, without this condition. These votes do not explain motive or show actual effects on deaths.',
++    official_sources:[
++      {url:later.clerk,label:'2025 · H.R. 27 · Amendment vote 32 · '+later.mark},
++      {url:later.text,label:'Trahan · Part B, No. 2 · Record p. H532'},
++      {url:early.clerk,label:'2023 · H.R. 467 · Amendment vote 236 · '+early.mark},
++      {url:early.text,label:'Pettersen · No. 3 · Record p. H2604'},
++      ...[bill2023,house2025,senate2025].map(a=>({url:a.vote_url,label:a.bill+' · House passage · '+a.status})),
++      {url:senate2025.law_url,label:'S. 331 · Public Law 119-26 · Section 7(a)'}
++    ]};
++}
++
+ export function justiceMember(data, id, rep) {
+   if (typeof id !== 'string' || !Object.hasOwn(copy.byMember,id)) return null;
+   const name = id === 'F000477' ? 'Valerie Foushee' : 'Thomas Massie';
+@@ -84,7 +115,7 @@
+         {url:a.text_url,label:a.bill+' · proposal text'},
+       ]),{url:senate2025.law_url,label:'Public Law '+senate2025.law_id+' · enacted text'}],
+     },
+-    single(amendment,'amendment','A separate choice: require an overdose-death certification?'),
++    certification(data,id,approved),
+     single(contrast,'contrast','A different decision: give authorities longer to bring fraud cases?'),
+     {
+       episode_id:'prison', title:copy.prison.title, member_record:m.prison,
+diff --git a/local-preview/education-native/justice-certification.test.mjs b/local-preview/education-native/justice-certification.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/local-preview/education-native/justice-certification.test.mjs
+@@ -0,0 +1,36 @@
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import {justiceMember} from './justice.mjs';
++const snapshot=JSON.parse(readFileSync(new URL('justice.json',import.meta.url)));
++
++for(const [id,peer,marks] of [['F000477','M001184',['Aye','Yea','Nay','Nay','Yea']],['M001184','F000477',['No','Nay','Nay','Nay','Nay']]]){
++ const good=justiceMember(snapshot,id,{});
++ const plain=justiceMember({...snapshot,certifications:null},id,{});
++ const e=good.episodes[1];
++ assert.equal(e.official_sources.length,8);
++ assert.equal(new Set(e.official_sources.map(x=>x.url)).size,8);
++ assert.deepEqual([2,0,4,5,6].map(i=>e.official_sources[i].label.split(' · ').at(-1)),marks);
++ assert.deepEqual([2,0,4,5,6].map(i=>e.official_sources[i].url.split('/').at(-1)),['2023236','202532','2023237','202533','2025166']);
++ assert.equal(plain.episodes[1].official_sources.length,2);
++ const revert=structuredClone(good);revert.episodes[1]=plain.episodes[1];assert.deepEqual(revert,plain);
++ const solo=structuredClone(snapshot);delete solo.members[peer];delete solo.certifications[peer];
++ assert.deepEqual(justiceMember(solo,id,{}),good);
++ const rows=solo.certifications[id];
++ const bad=[null,[],{},rows.slice().reverse(),[...rows,rows[0]],snapshot.certifications[peer]];
++ for(let i=0;i<5;i++){
++   bad.push(rows.filter((r,k)=>k!==i));
++   for(const row of [null,rows[(i+1)%5],{...rows[i],extra:true},snapshot.certifications[peer][i]]){
++     const a=rows.slice();a[i]=row;bad.push(a);
++   }
++   for(const k of Object.keys(rows[i])){
++     const a=structuredClone(rows);delete a[i][k];bad.push(a);
++     const b=structuredClone(rows);b[i][k]='wrong';bad.push(b);
++   }
++ }
++ for(const item of bad){
++   const d={...snapshot,certifications:{...snapshot.certifications,[id]:item}};
++   assert.deepEqual(justiceMember(d,id,{}),plain);
++   assert.deepEqual(justiceMember(d,peer,{}),justiceMember(snapshot,peer,{}));
++ }
++ console.log(id,bad.length,'invalid supplemental cases fell back to the exact prior episode; peer unaffected');
++}
