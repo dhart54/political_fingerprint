@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { amendment, context } from "./role-fixtures.mjs";
+import accountOffers from "../lib/accountOffers.mjs";
+import { accountRow, amendment, context } from "./role-fixtures.mjs";
 import stages from "../lib/amendmentStages.mjs";
 import { amendmentStage } from "../lib/amendmentStage.mjs";
 import { roleDecision } from "../lib/verifiedRole.mjs";
@@ -81,4 +82,22 @@ test("a missing, pending, wrong-stage or swapped field cannot remove the other p
     assert.equal(selected.decision, null);
     assert.equal(selected.offer, first.offer);
   }
+});
+
+test("account wording is tied to the offered instruction independently of status", () => {
+  for (const [i, pin] of accountOffers.entries()) {
+    const fixture = accountRow(463 + i);
+    assert.equal(amendmentStage(context, fixture).offer, pin.offer);
+    for (const change of [{ printSource: null }, { account: "Similar account" }, { line: 99 },
+      { printSource: pin.offer.printSource.replaceAll("rh", "eh") }, { dollars: "$0" }]) {
+      const result = amendmentStage(context, fixture, { ...pin, offer: { ...pin.offer, ...change } });
+      assert.equal(result.offer, null);
+      assert.equal(result.decision, pin.decision);
+    }
+    const pending = amendmentStage(context, { ...fixture, vote_result: "pending" });
+    assert.equal(pending.offer, pin.offer);
+    assert.equal(pending.decision, null);
+    assert.equal(amendmentStage(ctx, fixture), null);
+  }
+  assert.equal(amendmentStage(context, accountRow(462)), null);
 });

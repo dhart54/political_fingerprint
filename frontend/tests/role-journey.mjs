@@ -1,7 +1,7 @@
 // Only run against the isolated Next copy made by the role-card replay.
 import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
-import { row, amendment } from "./role-fixtures.mjs";
+import { row, amendment, accountRow } from "./role-fixtures.mjs";
 
 const origin = "http://127.0.0.1:3197";
 const api = "http://127.0.0.1:3198";
@@ -57,6 +57,7 @@ await context.route("**/*", async (route) => {
           { ...row, action_label: late ? "Delayed fixture" : "Exact fixture" },
           { ...row, canonical_action_id: "house:118:1:999", rollcall_number: 999,
             source_url: null, action_label: "Adjacent fixture" },
+          ...[463, 464, 465].map(accountRow),
         ];
         if (late) { pending.resolve(); await release.promise; }
         await reply({ ...base, domain, evidence });
@@ -91,6 +92,24 @@ try {
     await popup.close();
   }
   assert.deepEqual(visits, targets);
+  for (const [roll, amount, printPage, account] of [
+    [463, "$2,908,000", 22, "Commission on Security and Cooperation in Europe"],
+    [464, "$607,404,000", 24, "Operating Expenses"],
+    [465, "$230,599,000", 25, "Capital Investment Fund"],
+  ]) {
+    const article = page.locator('article[data-canonical-action-id="house:118:1:' + roll + '"]');
+    await toggle(article);
+    const detail = article.locator("[data-amendment-stage]");
+    await expect(detail).toContainText(amount);
+    await expect(detail).toContainText("Committee of the Whole rejected");
+    await expect(detail).not.toContainText(/%|balance|1,188,609,000|1,214,808,000/);
+    await expect(detail.getByRole("link", { name: account })).toHaveAttribute("href",
+      "https://www.govinfo.gov/content/pkg/BILLS-118hr4665rh/pdf/BILLS-118hr4665rh.pdf#page=" + printPage);
+    await expect(detail.getByRole("link", { name: "spending reduction account" })).toHaveCount(roll === 464 ? 0 : 1);
+    await expect(line).toHaveCount(0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+  }
+  console.log("Three FY 2024 proposal details and printed-page links passed");
   await toggle(adjacent);
   await expect(adjacent.locator(":scope > button")).toHaveAttribute("aria-expanded", "true");
   await expect(line).toHaveCount(0);

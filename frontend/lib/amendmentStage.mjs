@@ -1,3 +1,4 @@
+import accountOffers from "./accountOffers.mjs";
 import stages from "./amendmentStages.mjs";
 import { canonicalActionId } from "./frontendPassA.mjs";
 import { floorConflict } from "./verifiedRole.mjs";
@@ -12,7 +13,8 @@ function matches(field, pin, action) {
 export function amendmentStage(context, row, available) {
   if (!row || isProceduralContextRow(row)) return null;
   const action = canonicalActionId(row);
-  const pin = stages.find((entry) => entry.action === action);
+  const pin = stages.find((entry) => entry.action === action)
+    || accountOffers.find((entry) => entry.action === action);
   if (!pin || floorConflict(context, row, pin)) return null;
   const packet = available === undefined ? pin : available;
   if (packet?.action !== action) return null;

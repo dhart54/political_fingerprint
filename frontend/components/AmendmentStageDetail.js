@@ -21,6 +21,22 @@ export default function AmendmentStageDetail({ context, row }) {
       <h4 className="font-semibold">
         Amendment No. {printed} · House Report {report}{part && `, Part ${part}`}
       </h4>
+      {offer?.account && (
+        <p>
+          The amendment proposed reducing FY 2024 funding for{" "}
+          <a className="source-link" href={offer.printSource} target="_blank" rel="noreferrer">
+            {offer.account}
+          </a>{" "}
+          by {offer.dollars}{offer.offsetSource && (
+            <> and increasing the{" "}
+              <a className="source-link" href={offer.offsetSource} target="_blank" rel="noreferrer">
+                spending reduction account
+              </a>{" "}
+              by the same amount</>
+          )}.{" "}
+          <RecordLink field={offer} />
+        </p>
+      )}
       {decision && (
         <p>
           The Committee of the Whole {decision.result} the amendment in a recorded vote on{" "}

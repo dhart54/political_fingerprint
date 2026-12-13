@@ -18,3 +18,8 @@ export function amendment(roll) {
     measure_reference: { congress: 119, type: "hr", number: roll < 240 ? 4553 : 3838 },
     source_url: "https://clerk.house.gov/Votes/2025" + roll, action_label: "Fixture " + roll };
 }
+
+export function accountRow(roll) {
+  return { ...row, canonical_action_id: "house:118:1:" + roll, rollcall_number: roll,
+    action_label: "Account fixture " + roll, source_url: "https://clerk.house.gov/Votes/2023" + roll };
+}
