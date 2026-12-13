@@ -7,7 +7,12 @@ work=$(mktemp -d)
 mkdir -p "$work/app" "$work/tests" "$work/lib"
 cp app/page.js app/layout.js app/globals.css "$work/app/"
 cp package.json jsconfig.json postcss.config.mjs next.config.mjs "$work/"
-cp tests/role-journey.mjs tests/role-fixtures.mjs "$work/tests/"
+case "${1:-roles}" in
+  roles) journey=role-journey.mjs; cp tests/role-fixtures.mjs "$work/tests/" ;;
+  areas) journey=area-journey.mjs ;;
+  *) exit 2 ;;
+esac
+cp "tests/$journey" "$work/tests/"
 cp -R components "$work/"
 for file in lib/*.mjs lib/*.js; do
   case "$file" in *.test.mjs|*.test.js) continue ;; esac
@@ -29,4 +34,4 @@ until grep -q 'Ready in' next.log; do
   fi
   sleep 1
 done
-node tests/role-journey.mjs
+node "tests/$journey"
