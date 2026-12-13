@@ -34,7 +34,7 @@ export default function ActionReceipt({
   const actionId = canonicalActionId(row);
   const action = getActionPresentation(row);
   const measureLabel = measureReferenceLabel(row);
-  const position = formatPosition(action.vote || row.position);
+  const position = formatPosition(action.vote);
   return (
     <article
       className={`scroll-mt-28 border-b border-stone-200 last:border-b-0 ${
@@ -46,7 +46,7 @@ export default function ActionReceipt({
     >
       <button
         aria-expanded={expanded}
-        aria-label={`${expanded ? "Collapse" : "Expand"} ${action.title}${measureLabel ? `, associated measure ${measureLabel}` : ""}, ${formatDate(row.vote_date)}, ${position}`}
+        aria-label={`${expanded ? "Collapse" : "Expand"} ${action.title}${measureLabel ? `, associated measure ${measureLabel}` : ""}, ${formatDate(row.vote_date)}, ${position || "Individual vote not shown"}`}
         className="grid min-h-16 w-full grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-x-3 gap-y-1 px-3 py-3 text-left sm:grid-cols-[7.5rem_minmax(0,1fr)_auto_auto] sm:px-4"
         onClick={onToggle}
         type="button"
@@ -70,6 +70,9 @@ export default function ActionReceipt({
             {formatChamber(row.chamber)} · Roll {row.rollcall_number || "not supplied"}
             {action.actionType ? ` · ${action.actionType}` : ""}
           </span>
+          {!position ? (
+            <span className="mt-1 block text-sm text-stone-600">Individual vote not shown</span>
+          ) : null}
           {action.status ? <ActionStatus label={action.status} /> : null}
           {row.interpretation_review_state === "not_yet_in_reviewed_interpretation" ? (
             <span className="mt-1 block text-sm leading-5 text-stone-600">
@@ -77,9 +80,11 @@ export default function ActionReceipt({
             </span>
           ) : null}
         </span>
-        <span className={`vote-pill vote-${normalize(row.position)} col-start-2 row-start-2 sm:col-start-3 sm:row-start-1`}>
-          {position}
-        </span>
+        {position ? (
+          <span className={`vote-pill vote-${normalize(position)} col-start-2 row-start-2 sm:col-start-3 sm:row-start-1`}>
+            {position}
+          </span>
+        ) : null}
         <span
           aria-hidden="true"
           className="col-start-3 row-start-2 pt-1 text-lg leading-none text-stone-600 sm:col-start-4 sm:row-start-1"
@@ -89,6 +94,7 @@ export default function ActionReceipt({
       </button>
       {expanded ? (
         <ExpandedReceipt
+          position={position}
           receiptContext={receiptContext}
           receiptLink={buildReceiptLink(receiptContext, row)}
           contactContext={contactContext}
@@ -116,7 +122,7 @@ function ActionStatus({ label }) {
   );
 }
 
-function ExpandedReceipt({ receiptContext, receiptLink, contactContext, representativeName, row }) {
+function ExpandedReceipt({ position, receiptContext, receiptLink, contactContext, representativeName, row }) {
   const receipt = buildPublicReceipt(row);
   const limitations = receipt.limitations.length
     ? receipt.limitations
@@ -132,7 +138,7 @@ function ExpandedReceipt({ receiptContext, receiptLink, contactContext, represen
   const sectionCount = [
     about,
     proposal,
-    receipt.representativeVote || result,
+    position || result,
     limitations.length,
     sources.length,
   ].filter(Boolean).length;
@@ -142,7 +148,7 @@ function ExpandedReceipt({ receiptContext, receiptLink, contactContext, represen
         <DetailSection heading="What this vote was about" value={about} />
         <DetailSection heading="What the proposal would do" value={proposal} />
         <VoteResultSection
-          position={formatPosition(receipt.representativeVote)}
+          position={position}
           representativeName={representativeName}
           result={result}
         />
@@ -281,13 +287,14 @@ function formatReadableResult(row) {
 }
 
 function formatPosition(value) {
+  // Only explicit individual responses belong in a vote pill. Procedure,
+  // chamber result and a separately verified role cannot supply a response.
+  if (typeof value !== "string") return "";
   const normalized = normalize(value);
-  if (normalized === "not_voting") {
-    return "Not Voting";
-  }
-  return normalized
-    ? normalized.replaceAll("_", " ").replace(/^\w/, (letter) => letter.toUpperCase())
-    : "Recorded";
+  if (normalized === "not_voting") return "Not Voting";
+  return ["yea", "nay", "present", "aye", "yes", "no"].includes(normalized)
+    ? capitalize(normalized)
+    : "";
 }
 
 function formatChamber(value) {

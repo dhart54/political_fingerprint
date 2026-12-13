@@ -58,8 +58,17 @@ function project(p, c, input) {
 const origin = "http://127.0.0.1:3197";
 const api = "http://127.0.0.1:3198";
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
-async function run(start, other) {
-  const context = await browser.newContext({ viewport: { width: 360, height: 780 },
+// Only the anonymous mode supplies synthetic positions, never to real profiles.
+const labels = ["Yea", "Nay", "Present", "Not Voting"];
+function syntheticResponse(c, known) {
+  const i = controls.indexOf(c);
+  if (!known) return [{}, { position: null }, { position: "unknown" }, { position: " " }][i];
+  return i % 2 ? { governed_receipt_projection: { member_action: labels[i] } }
+    : { position: labels[i].toLowerCase() };
+}
+async function run(start, other, width, synthetic = false) {
+  const profiles = [start, other];
+  const context = await browser.newContext({ viewport: { width, height: 780 },
     isMobile: true, hasTouch: true, reducedMotion: "reduce", serviceWorkers: "block" });
   const page = await context.newPage();
   const errors = [], visits = [];
@@ -74,9 +83,9 @@ async function run(start, other) {
     const reply = json => route.fulfill({ json, headers: { "access-control-allow-origin": origin } });
     if (u.origin === api) {
       if (u.pathname === "/legislators/search") return reply({ results:
-        people.filter(p => p.name_display.endsWith(u.searchParams.get("q"))) });
+        profiles.filter(p => p.name_display.endsWith(u.searchParams.get("q"))) });
       const [, prefix, id, resource, domain, suffix] = u.pathname.split("/");
-      const p = people.find(x => x.id === id);
+      const p = profiles.find(x => x.id === id);
       const base = { legislator_id: id, scope: u.searchParams.get("scope") || "all" };
       if (prefix === "legislators" && p) {
         if (resource === "profile") return reply(p);
@@ -92,7 +101,9 @@ async function run(start, other) {
             if (c.roll === 33) delete input.limit;
             if (c.roll === 23) input.proposal.stage = "BILLS-119hr29eh";
           }
-          return reply({ ...base, domain, evidence: [project(p, c, input)] });
+          const row = project(p, c, input);
+          if (synthetic) Object.assign(row, syntheticResponse(c, p === start));
+          return reply({ ...base, domain, evidence: [row] });
         }
       }
     }
@@ -117,7 +128,11 @@ async function run(start, other) {
       for (const c of controls) {
         await button(new RegExp("Browse vote record for " + c.label)).tap();
         const name = "Fixture " + p.token + " " + c.label;
-        await button(new RegExp("Expand .*" + name)).tap({ timeout: 6000 });
+        const expected = synthetic && p === start ? labels[controls.indexOf(c)] : "";
+        const summary = button(new RegExp("Expand .*" + name));
+        const accessibleEnd = new RegExp(", " + (expected || "Individual vote not shown") + "$");
+        await expect(summary).toHaveAccessibleName(accessibleEnd);
+        await summary.tap({ timeout: 6000 });
         const card = page.locator('article[data-canonical-action-id="' + c.action.canonical_action_id + '"]');
         const link = card.getByText("Link to this vote", { exact: true });
         await expect(link).toBeVisible();
@@ -131,7 +146,18 @@ async function run(start, other) {
         const check = async () => {
           await expect(link).toBeVisible();
           await expect(card).toContainText(name);
-          await expect(card.locator(".vote-pill")).toHaveText([/^Recorded$/i, /^Recorded$/i]);
+          await expect(card.locator(":scope > button")).toHaveAccessibleName(accessibleEnd);
+          const how = card.getByRole("heading", { name: /^How .* voted$/ });
+          const pills = card.locator(".vote-pill");
+          if (expected) {
+            await expect(how).toHaveText("How " + p.name_display + " voted");
+            await expect(pills).toHaveText([expected, expected]);
+            await expect(card).not.toContainText("Individual vote not shown");
+          } else {
+            await expect(how).toHaveCount(0);
+            await expect(pills).toHaveCount(0);
+            await expect(card.getByText("Individual vote not shown", { exact: true })).toHaveCount(1);
+          }
           await expect(page.locator("body")).not.toContainText("Fixture " + (p === start ? other : start).token);
           await expect(page.locator("[data-verified-role]")).toHaveCount(0);
           for (const [value, valid] of [[c.change, textOK], [c.caveat, p === start || c.roll !== 33],
@@ -140,7 +166,7 @@ async function run(start, other) {
             else await expect(card).not.toContainText(value);
           }
           for (const x of controls) if (x !== c) await expect(card).not.toContainText(x.change);
-          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
           assert.deepEqual((await card.locator('a[target="_blank"]').evaluateAll(nodes =>
             nodes.map(n => n.href))).sort(), [textOK && c.text, outcomeOK && c.clerk].filter(Boolean).sort());
         };
@@ -156,7 +182,7 @@ async function run(start, other) {
           await expect(popup.locator("p")).toHaveText("Offline source stub");
           await popup.close();
         }
-        console.log(p.token, c.label, p === start ? "complete fixture" : "partial fixture", "reopened");
+        console.log(width, expected || "withheld", p.token, c.label, p === start ? "complete fixture" : "partial fixture", "reopened");
       }
     }
     assert.deepEqual(visits, controls.flatMap(c => [c.text, c.clerk]));
@@ -167,6 +193,11 @@ async function run(start, other) {
   } finally { await context.close(); }
 }
 try {
-  await run(people[0], people[1]);
-  await run(people[1], people[0]);
+  const anonymous = people.map(({ token }) => ({
+    id: "leg_fixture_" + token.toLowerCase(), name_display: "Fixture " + token, chamber: "house", token,
+  }));
+  for (const [i, width] of [320, 360].entries()) {
+    await run(people[i], people[1 - i], width);
+    await run(anonymous[i], anonymous[1 - i], width, true);
+  }
 } finally { await browser.close(); }

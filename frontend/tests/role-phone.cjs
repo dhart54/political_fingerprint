@@ -26,6 +26,26 @@ const { context, row, introduction, amendment } = require("./role-fixtures.mjs")
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
 const props = { receiptContext: context, row, expanded: true };
 const card = render(Receipt, props);
+// An exact role can survive without any member vote.
+assert.match(card, /Individual vote not shown/);
+assert.doesNotMatch(card, /vote-pill|How .*? voted|, Recorded"/);
+// The roll-call API has no voice method flag. Preserve an explicit procedure
+// from supplied copy, without inferring it from an empty mark or chamber result.
+const procedure = { chamber: "house", action_label: "Fixture motion", vote_date: "2025-01-01",
+  question: "The House agreed by voice vote. No individual votes were recorded." };
+const voice = render(Receipt, { row: procedure, expanded: true });
+assert.ok(voice.includes(procedure.question));
+assert.match(voice, /Individual vote not shown/);
+assert.doesNotMatch(voice, /vote-pill|How .*? voted|Not Voting|data-verified-role/);
+for (const value of [undefined, null, "", " ", "unknown", "Recorded", "None", "sponsor", "voice_vote"]) {
+  const missing = render(Receipt, { expanded: true, row: {
+    action_label: "Fixture motion", vote_date: procedure.vote_date, position: value,
+    chamber: "house", final_result: "Passed",
+  } });
+  assert.match(missing, /Individual vote not shown/);
+  assert.match(missing, /Passed in the House/);
+  assert.doesNotMatch(missing, /voice vote|vote-pill|How .*? voted|, Recorded"|Not Voting/);
+}
 const fallback = render(Receipt, { ...props, receiptContext: { ...context, evidenceMemberId: null } });
 assert.equal(card.replace(/<p [^>]*data-verified-role="sponsor".*?<\/p>/, ""), fallback);
 assert.equal(render(Receipt, { ...props, expanded: false }).includes("data-verified-role"), false);
