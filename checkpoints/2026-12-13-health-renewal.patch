@@ -1,0 +1,304 @@
+UNRELEASED CHECKPOINT. Not a public release and not applied to this branch's app.
+December 13, 2026. Use the exact portable Immigration-stage source restored by the previous checkpoint at b4db47f644ed280e458dda0dbc611a5b2e68818d. Do not apply to main.
+The two House votes remain unchanged. Distinguish the 2023 Senate referral from the 2025 Senate passage and signed public law. A law authorizing a program is not evidence of funding or delivery.
+Offline replay passed at 390 and 1440 pixels, including both renewal paths, the original source links, three legislative outcome sources, 29 index links and nine unchanged routes. This is not a human or physical phone acceptance test. Rebuilt portable output SHA-256 6894f93ed91f8f1363c09df32bd7aeac29ed7c79e3c00cdb9161454da9fe2693. The generated bundle and portable HTML are rebuilt separately.
+
+SHA-256 preimage (- means new file), postimage, path:
+e29ce1531015c4a87d509d20286498c71f978b7d99b8cbcd0a4aa08f599fde66 b02373bf27aac597699b54c31ff12175e4620814b70689fd3eea9091f5516ac1 app/review/education-native/MemberFirstView.js
+f06bea7b0b933e258c880a29bccee173189792d42d074ab7f10865ea0fb14824 c68ee76b77f570b0757d996ba919f025fde3ef8302c5f1c2b90421694d3e6ffa local-preview/education-native/health.json
+1b56a16fbf38ddf30e4114da4933bc68906c27864a749c269bb12bce1df88b39 592344e5c93732cb2e551b364379054969e886a4ea8a350dabfabd3f7c248a7c local-preview/education-native/health.mjs
+814d93be96ae1fb80ea2a1270a0ce6714ccdc2c119f60522f1b7a894cce5ae4d bce325ce689ebe295c0b8f99144c137a9343ddddbcf8f589346d474fc05c4b24 local-preview/education-native/health.test.mjs
+- 6a70a1e5b9f4789105d6b1b8438d2e682fca75e3577e174faa7c2f13c31dba6c local-preview/education-native/health-outcome.test.mjs
+
+diff --git a/app/review/education-native/MemberFirstView.js b/app/review/education-native/MemberFirstView.js
+--- a/app/review/education-native/MemberFirstView.js
++++ b/app/review/education-native/MemberFirstView.js
+@@ -94,7 +94,7 @@
+ import justice from '../../../local-preview/education-native/justice.json';
+ import {justiceMember} from '../../../local-preview/education-native/justice.mjs';
+ import health from '../../../local-preview/education-native/health.json';
+-import {healthMember} from '../../../local-preview/education-native/health.mjs';
++import {healthMember, renewalIndexCount, validRenewalIndex} from '../../../local-preview/education-native/health.mjs';
+ import immigration from '../../../local-preview/education-native/immigration.json';
+ import {immigrationMember} from '../../../local-preview/education-native/immigration.mjs';
+ 
+@@ -103,13 +103,14 @@
+   return [
+     ['Education',selectMember(data,id),'college_alternatives','2023700 2023701 202579 202583',8],
+     ['Justice / Public Safety',justiceMember(justice,id,rep),'halt-fentanyl','2023237 202533 2025166',7],
+-    ['Health',healthMember(health,id,rep),'opioid-program-renewal','2023715 2025151',4],
++    ['Health',healthMember(health,id,rep),'opioid-program-renewal','2023715 2025151',renewalIndexCount(health)],
+     ['Immigration',immigrationMember(immigration,id,rep),'detention','202466 20256 202523',7],
+   ].flatMap(([label,p,key,ids,count])=>{
+     const matches=p?.episodes?.filter(x=>x.episode_id===key);
+     if (matches?.length!==1 || !p.head || !p.lead || !p.limit) return [];
+     const e=matches[0], links=e.official_sources;
+     if (!e.title || !e.context_and_caveats || links?.length!==count || !Array.isArray(p.entries)) return [];
++    if(key==='opioid-program-renewal' && !validRenewalIndex(health,e)) return [];
+     const urls=new Set(links.map(a=>a.url));
+     if (urls.size!==count || !ids.split(' ').every(n=>{
+       const a=p.entries.find(x=>x.vote_url==='https://clerk.house.gov/Votes/'+n);
+diff --git a/local-preview/education-native/health.json b/local-preview/education-native/health.json
+--- a/local-preview/education-native/health.json
++++ b/local-preview/education-native/health.json
+@@ -1,158 +1 @@
+-{
+-  "actions": [
+-    {
+-      "bill": "H.R. 4531",
+-      "id": "2023715",
+-      "date": "2023-12-12",
+-      "question": "Suspend rules and pass as amended",
+-      "vote_url": "https://clerk.house.gov/Votes/2023715",
+-      "text_url": "https://www.govinfo.gov/content/pkg/BILLS-118hr4531eh/html/BILLS-118hr4531eh.htm",
+-      "episode_id": "opioid-program-renewal",
+-      "text_version": "118hr4531eh",
+-      "clerk_sha256": "7ee03d1d625e76e87a3fe183d98430f1a26fa94472b1dbdd4668a5f22bc9ba4e",
+-      "text_sha256": "f087f329ca5ffca00097dbb52d21c288fb29bfe4e414fa12a840a3b5e53a177c"
+-    },
+-    {
+-      "bill": "H.R. 2483",
+-      "id": "2025151",
+-      "date": "2025-06-04",
+-      "question": "House passage",
+-      "vote_url": "https://clerk.house.gov/Votes/2025151",
+-      "text_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr2483eh/html/BILLS-119hr2483eh.htm",
+-      "episode_id": "opioid-program-renewal",
+-      "text_version": "119hr2483eh",
+-      "clerk_sha256": "0a3fdf86b3c997dca3efc1a5c9f80a27ec15728abb8a58346bbb1924366c09c7",
+-      "text_sha256": "1f4e9ee30e4baf98fb5938fd905f469f49fc4c5e91f1f0b3e8ea06c8b441e856"
+-    },
+-    {
+-      "bill": "H.R. 4464",
+-      "id": "2026327",
+-      "date": "2026-11-19",
+-      "question": "Suspend rules and pass",
+-      "vote_url": "https://clerk.house.gov/Votes/2026327",
+-      "text_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr4464eh/html/BILLS-119hr4464eh.htm",
+-      "episode_id": "cost-estimate",
+-      "text_version": "119hr4464eh",
+-      "clerk_sha256": "b1d98512a2f652d8427500fc24e3ca7415b1a5de00ccb2a7ab212a778bb8d3b5",
+-      "text_sha256": "a05a7c077174004250d32687d751000f601b025b4fe14cc9133944a1796b6da7"
+-    },
+-    {
+-      "id": "2025362",
+-      "bill": "H.R. 498",
+-      "date": "2025-12-18",
+-      "question": "House passage",
+-      "vote_url": "https://clerk.house.gov/Votes/2025362",
+-      "text_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr498eh/html/BILLS-119hr498eh.htm",
+-      "episode_id": "medicaid-payment",
+-      "text_version": "119hr498eh",
+-      "clerk_sha256": "c391c901b34ef5f80c21748b7bd3c6e9ab27f2cd84e133c7e60a5bea84b296b4",
+-      "text_sha256": "04683a35dec963f41f76246e9e01f91bd20d355180e8372f91518f702022a885"
+-    },
+-    {
+-      "id": "202611",
+-      "date": "2026-01-08",
+-      "bill": "H.R. 1834",
+-      "question": "House passage",
+-      "vote_url": "https://clerk.house.gov/Votes/202611",
+-      "text_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr1834eh/xhtml/BILLS-119hr1834eh.html",
+-      "episode_id": "insurance",
+-      "text_version": "119hr1834eh",
+-      "clerk_sha256": "474cbfaa05f1e995688814c832fada1d54dc15cf0d612d7e236671ea7fce9716",
+-      "text_sha256": "ae07f5928448469088f12a05f901830038df077eaf35e5a33f3c20a2e786cd29"
+-    },
+-    {
+-      "id": "2025349",
+-      "date": "2025-12-17",
+-      "bill": "H.R. 6703",
+-      "question": "House passage",
+-      "vote_url": "https://clerk.house.gov/Votes/2025349",
+-      "text_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr6703eh/html/BILLS-119hr6703eh.htm",
+-      "episode_id": "insurance",
+-      "text_version": "119hr6703eh",
+-      "clerk_sha256": "1d7fc358c23358c3cc1f1e02fb8344f5062e3d54a0ad5b2e0015663f129641f9",
+-      "text_sha256": "070b7513914602e692cc566f8493bbdfbfb665f02dfa1d36db08f65f83b5ff43"
+-    }
+-  ],
+-  "members": {
+-    "F000477": {
+-      "votes": [
+-        {
+-          "member_id": "F000477",
+-          "action_id": "2023715",
+-          "status": "Yea",
+-          "clerk_sha256": "7ee03d1d625e76e87a3fe183d98430f1a26fa94472b1dbdd4668a5f22bc9ba4e"
+-        },
+-        {
+-          "member_id": "F000477",
+-          "action_id": "2025151",
+-          "status": "Yea",
+-          "clerk_sha256": "0a3fdf86b3c997dca3efc1a5c9f80a27ec15728abb8a58346bbb1924366c09c7"
+-        },
+-        {
+-          "member_id": "F000477",
+-          "action_id": "2026327",
+-          "status": "Yea",
+-          "clerk_sha256": "b1d98512a2f652d8427500fc24e3ca7415b1a5de00ccb2a7ab212a778bb8d3b5"
+-        },
+-        {
+-          "member_id": "F000477",
+-          "action_id": "2025362",
+-          "status": "Nay",
+-          "clerk_sha256": "c391c901b34ef5f80c21748b7bd3c6e9ab27f2cd84e133c7e60a5bea84b296b4"
+-        },
+-        {
+-          "member_id": "F000477",
+-          "action_id": "202611",
+-          "status": "Yea",
+-          "clerk_sha256": "474cbfaa05f1e995688814c832fada1d54dc15cf0d612d7e236671ea7fce9716"
+-        },
+-        {
+-          "member_id": "F000477",
+-          "action_id": "2025349",
+-          "status": "Nay",
+-          "clerk_sha256": "1d7fc358c23358c3cc1f1e02fb8344f5062e3d54a0ad5b2e0015663f129641f9"
+-        }
+-      ]
+-    },
+-    "M001184": {
+-      "votes": [
+-        {
+-          "member_id": "M001184",
+-          "action_id": "2023715",
+-          "status": "Nay",
+-          "clerk_sha256": "7ee03d1d625e76e87a3fe183d98430f1a26fa94472b1dbdd4668a5f22bc9ba4e"
+-        },
+-        {
+-          "member_id": "M001184",
+-          "action_id": "2025151",
+-          "status": "Nay",
+-          "clerk_sha256": "0a3fdf86b3c997dca3efc1a5c9f80a27ec15728abb8a58346bbb1924366c09c7"
+-        },
+-        {
+-          "member_id": "M001184",
+-          "action_id": "2026327",
+-          "status": "Yea",
+-          "clerk_sha256": "b1d98512a2f652d8427500fc24e3ca7415b1a5de00ccb2a7ab212a778bb8d3b5"
+-        },
+-        {
+-          "member_id": "M001184",
+-          "action_id": "2025362",
+-          "status": "Yea",
+-          "clerk_sha256": "c391c901b34ef5f80c21748b7bd3c6e9ab27f2cd84e133c7e60a5bea84b296b4"
+-        },
+-        {
+-          "member_id": "M001184",
+-          "action_id": "202611",
+-          "status": "Nay",
+-          "clerk_sha256": "474cbfaa05f1e995688814c832fada1d54dc15cf0d612d7e236671ea7fce9716"
+-        },
+-        {
+-          "member_id": "M001184",
+-          "action_id": "2025349",
+-          "status": "Nay",
+-          "clerk_sha256": "1d7fc358c23358c3cc1f1e02fb8344f5062e3d54a0ad5b2e0015663f129641f9"
+-        }
+-      ]
+-    }
+-  }
+-}
++{"actions":[{"bill":"H.R. 4531","id":"2023715","date":"2023-12-12","question":"Suspend rules and pass as amended","vote_url":"https://clerk.house.gov/Votes/2023715","text_url":"https://www.govinfo.gov/content/pkg/BILLS-118hr4531eh/html/BILLS-118hr4531eh.htm","episode_id":"opioid-program-renewal","text_version":"118hr4531eh","clerk_sha256":"7ee03d1d625e76e87a3fe183d98430f1a26fa94472b1dbdd4668a5f22bc9ba4e","text_sha256":"f087f329ca5ffca00097dbb52d21c288fb29bfe4e414fa12a840a3b5e53a177c"},{"bill":"H.R. 2483","id":"2025151","date":"2025-06-04","question":"House passage","vote_url":"https://clerk.house.gov/Votes/2025151","text_url":"https://www.govinfo.gov/content/pkg/BILLS-119hr2483eh/html/BILLS-119hr2483eh.htm","episode_id":"opioid-program-renewal","text_version":"119hr2483eh","clerk_sha256":"0a3fdf86b3c997dca3efc1a5c9f80a27ec15728abb8a58346bbb1924366c09c7","text_sha256":"1f4e9ee30e4baf98fb5938fd905f469f49fc4c5e91f1f0b3e8ea06c8b441e856"},{"bill":"H.R. 4464","id":"2026327","date":"2026-11-19","question":"Suspend rules and pass","vote_url":"https://clerk.house.gov/Votes/2026327","text_url":"https://www.govinfo.gov/content/pkg/BILLS-119hr4464eh/html/BILLS-119hr4464eh.htm","episode_id":"cost-estimate","text_version":"119hr4464eh","clerk_sha256":"b1d98512a2f652d8427500fc24e3ca7415b1a5de00ccb2a7ab212a778bb8d3b5","text_sha256":"a05a7c077174004250d32687d751000f601b025b4fe14cc9133944a1796b6da7"},{"id":"2025362","bill":"H.R. 498","date":"2025-12-18","question":"House passage","vote_url":"https://clerk.house.gov/Votes/2025362","text_url":"https://www.govinfo.gov/content/pkg/BILLS-119hr498eh/html/BILLS-119hr498eh.htm","episode_id":"medicaid-payment","text_version":"119hr498eh","clerk_sha256":"c391c901b34ef5f80c21748b7bd3c6e9ab27f2cd84e133c7e60a5bea84b296b4","text_sha256":"04683a35dec963f41f76246e9e01f91bd20d355180e8372f91518f702022a885"},{"id":"202611","date":"2026-01-08","bill":"H.R. 1834","question":"House passage","vote_url":"https://clerk.house.gov/Votes/202611","text_url":"https://www.govinfo.gov/content/pkg/BILLS-119hr1834eh/xhtml/BILLS-119hr1834eh.html","episode_id":"insurance","text_version":"119hr1834eh","clerk_sha256":"474cbfaa05f1e995688814c832fada1d54dc15cf0d612d7e236671ea7fce9716","text_sha256":"ae07f5928448469088f12a05f901830038df077eaf35e5a33f3c20a2e786cd29"},{"id":"2025349","date":"2025-12-17","bill":"H.R. 6703","question":"House passage","vote_url":"https://clerk.house.gov/Votes/2025349","text_url":"https://www.govinfo.gov/content/pkg/BILLS-119hr6703eh/html/BILLS-119hr6703eh.htm","episode_id":"insurance","text_version":"119hr6703eh","clerk_sha256":"1d7fc358c23358c3cc1f1e02fb8344f5062e3d54a0ad5b2e0015663f129641f9","text_sha256":"070b7513914602e692cc566f8493bbdfbfb665f02dfa1d36db08f65f83b5ff43"}],"members":{"F000477":{"votes":[{"member_id":"F000477","action_id":"2023715","status":"Yea","clerk_sha256":"7ee03d1d625e76e87a3fe183d98430f1a26fa94472b1dbdd4668a5f22bc9ba4e"},{"member_id":"F000477","action_id":"2025151","status":"Yea","clerk_sha256":"0a3fdf86b3c997dca3efc1a5c9f80a27ec15728abb8a58346bbb1924366c09c7"},{"member_id":"F000477","action_id":"2026327","status":"Yea","clerk_sha256":"b1d98512a2f652d8427500fc24e3ca7415b1a5de00ccb2a7ab212a778bb8d3b5"},{"member_id":"F000477","action_id":"2025362","status":"Nay","clerk_sha256":"c391c901b34ef5f80c21748b7bd3c6e9ab27f2cd84e133c7e60a5bea84b296b4"},{"member_id":"F000477","action_id":"202611","status":"Yea","clerk_sha256":"474cbfaa05f1e995688814c832fada1d54dc15cf0d612d7e236671ea7fce9716"},{"member_id":"F000477","action_id":"2025349","status":"Nay","clerk_sha256":"1d7fc358c23358c3cc1f1e02fb8344f5062e3d54a0ad5b2e0015663f129641f9"}]},"M001184":{"votes":[{"member_id":"M001184","action_id":"2023715","status":"Nay","clerk_sha256":"7ee03d1d625e76e87a3fe183d98430f1a26fa94472b1dbdd4668a5f22bc9ba4e"},{"member_id":"M001184","action_id":"2025151","status":"Nay","clerk_sha256":"0a3fdf86b3c997dca3efc1a5c9f80a27ec15728abb8a58346bbb1924366c09c7"},{"member_id":"M001184","action_id":"2026327","status":"Yea","clerk_sha256":"b1d98512a2f652d8427500fc24e3ca7415b1a5de00ccb2a7ab212a778bb8d3b5"},{"member_id":"M001184","action_id":"2025362","status":"Yea","clerk_sha256":"c391c901b34ef5f80c21748b7bd3c6e9ab27f2cd84e133c7e60a5bea84b296b4"},{"member_id":"M001184","action_id":"202611","status":"Nay","clerk_sha256":"474cbfaa05f1e995688814c832fada1d54dc15cf0d612d7e236671ea7fce9716"},{"member_id":"M001184","action_id":"2025349","status":"Nay","clerk_sha256":"1d7fc358c23358c3cc1f1e02fb8344f5062e3d54a0ad5b2e0015663f129641f9"}]}},"renewalHistory":[{"house":"2023715","version":"118hr4531eh","sha256":"749aea8f3003ff74a0b498cebd6109f71bf800ca01f7f2c6d5b67e55f863189d","url":"https://www.govinfo.gov/bulkdata/BILLSTATUS/118/hr/BILLSTATUS-118hr4531.xml","label":"H.R. 4531 · Senate referral, Dec. 13, 2023 · XML"},{"house":"2025151","version":"119hr2483eh","sha256":"aa2c86651fd06f8e0b35144283b4d342c8d63b97b153ce178d60dbcf6468d7a3","url":"https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr2483.xml","label":"H.R. 2483 · Senate passage, Sept. 18, 2025 · XML"},{"house":"2025151","version":"119publ44","sha256":"f236fb31b250cc32976160666f7b268b0472d92c4886759f9d15a1e1db2197ab","url":"https://www.govinfo.gov/content/pkg/PLAW-119publ44/html/PLAW-119publ44.htm","label":"H.R. 2483 · Public Law 119-44, Dec. 1, 2025"}]}
+diff --git a/local-preview/education-native/health.mjs b/local-preview/education-native/health.mjs
+--- a/local-preview/education-native/health.mjs
++++ b/local-preview/education-native/health.mjs
+@@ -51,6 +51,27 @@
+   ]);
+ }
+ 
++
++const renewalPins = [{"house":"2023715","version":"118hr4531eh","sha256":"749aea8f3003ff74a0b498cebd6109f71bf800ca01f7f2c6d5b67e55f863189d","url":"https://www.govinfo.gov/bulkdata/BILLSTATUS/118/hr/BILLSTATUS-118hr4531.xml","label":"H.R. 4531 · Senate referral, Dec. 13, 2023 · XML"},{"house":"2025151","version":"119hr2483eh","sha256":"aa2c86651fd06f8e0b35144283b4d342c8d63b97b153ce178d60dbcf6468d7a3","url":"https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr2483.xml","label":"H.R. 2483 · Senate passage, Sept. 18, 2025 · XML"},{"house":"2025151","version":"119publ44","sha256":"f236fb31b250cc32976160666f7b268b0472d92c4886759f9d15a1e1db2197ab","url":"https://www.govinfo.gov/content/pkg/PLAW-119publ44/html/PLAW-119publ44.htm","label":"H.R. 2483 · Public Law 119-44, Dec. 1, 2025"}];
++const outcome = ' H.R. 4531 passed the House in 2023 but stopped at Senate committee referral. In 2025 the Senate passed H.R. 2483 unchanged by unanimous consent. It became Public Law 119-44 on Dec. 1. Authorization alone does not show how much Congress funded or what care people received.';
++function afterHouse(items) {
++  if (!Array.isArray(items) || items.length!==3 || !renewalPins.every((pin,i)=>{
++    const row=items[i];
++    return row && Object.keys(row).length===Object.keys(pin).length &&
++      Object.keys(pin).every(k=>Object.hasOwn(row,k) && row[k]===pin[k]);
++  })) return [];
++  return renewalPins.map(({url,label})=>({url,label}));
++}
++export function renewalIndexCount(data) {
++  return 4+afterHouse(data?.renewalHistory).length;
++}
++export function validRenewalIndex(data,e) {
++  const extras=afterHouse(data?.renewalHistory);
++  return e.context_and_caveats===copy.boundary+(extras.length?outcome:'') &&
++    e.official_sources.length===4+extras.length &&
++    extras.every(({url,label},i)=>e.official_sources[4+i]?.url===url && e.official_sources[4+i]?.label===label);
++}
++
+ export function healthMember(data, id, rep) {
+   if (typeof id !== 'string') return null;
+   const name = id === 'F000477' ? 'Valerie Foushee' : 'Thomas Massie';
+@@ -60,6 +81,7 @@
+   if (!records) return null;
+   const { renewal2023, renewal2025, estimate, payment, credits, plan } = records;
+   const renewal = [renewal2023, renewal2025];
++  const history = afterHouse(data.renewalHistory);
+   const insurance = [credits, plan];
+   const member = copy.byMember[id];
+   return {
+@@ -69,9 +91,9 @@
+       episode_id: pins.renewal2023.episode_id,
+       title: 'Which programs would the two bills renew?',
+       what_would_change: copy.renewal,
+-      context_and_caveats: copy.boundary,
++      context_and_caveats: copy.boundary + (history.length ? outcome : ''),
+       member_record: renewal.map(a => a.date + ' · ' + a.status).join('; '),
+-      official_sources: sources(renewal),
++      official_sources: [...sources(renewal), ...history],
+     }, {
+       episode_id: pins.estimate.episode_id,
+       title: id === 'M001184' ? 'Backed checking whether preventive care proposals could save money over time'
+diff --git a/local-preview/education-native/health.test.mjs b/local-preview/education-native/health.test.mjs
+--- a/local-preview/education-native/health.test.mjs
++++ b/local-preview/education-native/health.test.mjs
+@@ -1,2 +1,2 @@
+ import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {healthMember} from './health.mjs';const j=JSON.parse(await readFile(new URL('health.json',import.meta.url)));
+-for(const [id,status] of [['F000477','Yea'],['M001184','Nay']])test(id+': two opioid renewals and one independent budget-estimate vote',()=>{const p=healthMember(j,id,{});assert.deepEqual(p.entries.slice(0,4).map(a=>a.status),[status,status,'Yea',id==='F000477'?'Nay':'Yea']);assert.deepEqual(p.entries.slice(0,4).map(a=>a.id),['2023715','2025151','2026327','2025362']);assert.deepEqual(p.episodes.slice(0,3).map(e=>e.official_sources.length),[4,2,2]);assert.ok(!JSON.stringify(p).includes('2025150'));assert.match(p.episodes[0].what_would_change,/not guarantee/);assert.match(p.episodes[1].what_would_change,/would not provide care/);});
++for(const [id,status] of [['F000477','Yea'],['M001184','Nay']])test(id+': two opioid renewals and one independent budget-estimate vote',()=>{const p=healthMember(j,id,{});assert.deepEqual(p.entries.slice(0,4).map(a=>a.status),[status,status,'Yea',id==='F000477'?'Nay':'Yea']);assert.deepEqual(p.entries.slice(0,4).map(a=>a.id),['2023715','2025151','2026327','2025362']);assert.deepEqual(p.episodes.slice(0,3).map(e=>e.official_sources.length),[7,2,2]);assert.ok(!JSON.stringify(p).includes('2025150'));assert.match(p.episodes[0].what_would_change,/not guarantee/);assert.match(p.episodes[1].what_would_change,/would not provide care/);});
+diff --git a/local-preview/education-native/health-outcome.test.mjs b/local-preview/education-native/health-outcome.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/local-preview/education-native/health-outcome.test.mjs
+@@ -0,0 +1,38 @@
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import {healthMember,validRenewalIndex,renewalIndexCount} from './health.mjs';
++const snapshot=JSON.parse(readFileSync(new URL('health.json',import.meta.url)));
++
++const ok=snapshot.renewalHistory;
++const invalid=[null,{},false,[],[...ok,ok[0]],ok.slice().reverse(),[ok[1],ok[0],ok[2]]];
++for(let i=0;i<3;i++){
++ for (const k of Object.keys(ok[i])) {
++   const a=structuredClone(ok);delete a[i][k];invalid.push(a);
++   const b=structuredClone(ok);b[i][k]='wrong';invalid.push(b);
++ }
++ for(const row of [null,ok[(i+1)%3],{...ok[i],extra:true}]){const a=ok.slice();a[i]=row;invalid.push(a);}
++}
++for(const [member,peer,mark] of [['F000477','M001184','Yea'],['M001184','F000477','Nay']]){
++ const good=healthMember(snapshot,member,{});
++ const old=structuredClone(snapshot);delete old.renewalHistory;
++ const plain=healthMember(old,member,{});
++ assert.equal(plain.episodes[0].official_sources.length,4);
++ assert.deepEqual(good.episodes[0].official_sources.slice(0,4),plain.episodes[0].official_sources);
++ assert.deepEqual(good.entries.slice(0,2).map(a=>a.status),[mark,mark]);
++ assert.deepEqual(good.episodes[0].official_sources.slice(4),ok.map(({url,label})=>({url,label})));
++ assert.match(good.episodes[0].context_and_caveats,/Public Law 119-44/);
++ assert(validRenewalIndex(snapshot,good.episodes[0]));
++ const at=structuredClone(good);at.episodes[0]=plain.episodes[0];assert.deepEqual(at,plain);
++ const solo=structuredClone(snapshot);delete solo.members[peer];assert.deepEqual(healthMember(solo,member,{}),good);
++ for(const bad of invalid){
++   const fixture={...snapshot,renewalHistory:bad};
++   assert.deepEqual(healthMember(fixture,member,{}),plain);
++   assert.equal(renewalIndexCount(fixture),4);
++   assert(validRenewalIndex(fixture,plain.episodes[0]));
++   assert(!validRenewalIndex(fixture,good.episodes[0]));
++ }
++ for(let i=4;i<7;i++)for(const k of ['label','url']){
++  const e=structuredClone(good.episodes[0]);e.official_sources[i][k]='swapped';assert(!validRenewalIndex(snapshot,e));
++ }
++}
++console.log(invalid.length+' wrong or missing histories per member; exact fallback, member isolation, six index corruptions each passed');
