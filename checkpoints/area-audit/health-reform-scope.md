@@ -1,0 +1,3 @@
+# Health extension
+
+From 38f160ed614ae5e64980e70c93d82e91e3f5cc07 take the December 17, 2025 insurance package H.R. 6703, Roll 349, from the public Health renewal source declarations. Use the other insurance entry H.R. 1834 only to guard against substitution. Compare with H.R. 2483 Roll 151. Pin one complete bounded instruction with its limitations, independently check the recorded House question and passage stage, and separate package scope from a standalone provision vote. Require a common operative comparison and separate attribution before considering any behavioral pattern. No profile input.
