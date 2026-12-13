@@ -1,0 +1,285 @@
+UNRELEASED SOURCE CHECKPOINT. Not applied to this branch's app.
+Requires the exact analyst source through 9edd34230c9f8f5726a45aacda0a8c1cbcad28f1. Archival inputs, manifest fixtures, and generated reports retained separately.
+Bind amendment sponsorship, offering on record, and own recorded votes separately. Refuse adjacent action, wrong printed number, or proxy credit. Four exact pairs are a bounded review and establish no absence of initiative elsewhere.
+
+diff --git a/local-preview/coverage-analyst/initiative.py b/local-preview/coverage-analyst/initiative.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/initiative.py
+@@ -0,0 +1,56 @@
++"""Amendment roles for reviewed floor episodes. Do not infer a role from a vote."""
++from intake import require
++import re
++CASES={
++ '2023615':('118hr4820','640','29','59','H5518','conduct a competitive analysis of mergers','Would bar using this bill’s funds for competitive analysis of mergers.'),
++ '2023616':('118hr4820','641','30','60','H5519','implement section 24220 of the Infrastructure Investment and Jobs Act','Would bar using this bill’s funds to implement the impaired-driving technology provision in section 24220.'),
++ '2026243':('119hr8595','235','5','8','H4518','obligated or expended for Israel','Would bar using this bill’s funds for Israel and reduce the Foreign Military Financing Program by $3.3 billion.'),
++ '2026244':('119hr8595','236','6','9','H4520','obligated or expended for Jordan','Would bar using this bill’s funds for Jordan and reduce eight accounts by $2.1 billion in total.')}
++META={'118hr4820':('2023-11-07','November 7, 2023','B','118-261','5503-2','838'),'119hr8595':('2026-07-15','July 15, 2026','A','119-749','4480','1423')}
++def role(member,offerer,sponsor,cosponsors,proxy=False):
++ # No vote argument. Distinguish presentation and sponsorship, even when both are documented.
++ require(offerer and sponsor and sponsor not in cosponsors,'conflicting sponsor')
++ require(proxy==(offerer!=sponsor),'unresolved proxy')
++ if member==offerer:return 'presented-for-another' if proxy else 'offered-in-own-name'
++ if member==sponsor:return 'sponsor-represented'
++ if member in cosponsors:return 'cosponsor'
++ return 'vote-evidence-only'
++def check_role(b,x,a,md,day,xml,body):
++ i=x['roll'];bill,aid,order,num,page,anchor,scope=CASES[i]
++ date,printed,part,report,article,rule=META[bill]
++ c,hr=bill.split('hr');n=i[4:];code='A'+order.zfill(3)
++ require(day==date and md('legis-num')=='H R '+hr and md('congress')==c and md('committee')=='U.S. House of Representatives' and md('chamber') is None,'wrong proceeding')
++ require(x['stage_queue']=='exact-amendment-pending' and x['state']=='unjoined' and x['question']=='On Agreeing to the Amendment','wrong queue or motion')
++ require(md('vote-result')=='Failed' and md('amendment-num')==order and x['descriptor']==f'Massie of Kentucky Part {part} Amendment No. {num}','Clerk sequence')
++ require(a['version']==c+'hamdt'+aid and a['locator']==page and a['anchor']==anchor,'identity or locator')
++ [am]=[z for z in b.findall('amendments/amendment') if z.findtext('number')==aid and z.findtext('congress')==c and z.findtext('type')=='HAMDT']
++ require(am.findtext('amendedBill/number')==hr and am.findtext('amendedBill/congress')==c and am.findtext('amendedBill/type')=='HR' and am.findtext('chamber')=='House of Representatives','wrong parent')
++ require(am.findtext('description').startswith(f'An amendment numbered {num} printed in Part {part} of House Report {report} '),'printed number')
++ [sponsor]=am.findall('sponsors/item')
++ require([sponsor.findtext(k) for k in ('bioguideId','firstName','lastName','state')]==['M001184','Thomas','Massie','KY'],'wrong sponsor')
++ require(not am.findall('cosponsors/item'),'new role data; re-review')
++ action=am.find('latestAction');text=action.findtext('text')
++ require(action.findtext('actionDate')==day and text.startswith(f'On agreeing to the Massie amendment ({code}) Failed by recorded vote:') and text.endswith(f'(Roll no. {n}).'),'wrong outcome')
++ acts=am.findall('actions/actions/item')
++ votes=[z for act in acts for z in act.findall('recordedVotes/recordedVote')]
++ require(votes and all([z.findtext(k) for k in ('congress','sessionNumber','rollNumber','chamber','url')]==[c,x['key'].split('-')[1][0],n,'House',xml] for z in votes),'wrong recorded vote')
++ [offered]=[z for z in acts if z.findtext('actionDate')==day and z.findtext('text','').startswith(f'Amendment ({code}) offered by ')]
++ offer=' '.join(offered.findtext('text').split())
++ require(offer.startswith(f'Amendment ({code}) offered by Mr. Massie. (consideration: CR ') and offer.endswith('text: CR '+page+')') and 'behalf' not in offer.lower(),'wrong presenter')
++ heading=f'Amendment No. {num} Offered by Mr. Massie'
++ require(printed in body[:300] and '[House]' in body[:300] and 'H.R. '+hr in body and body.count(heading)==1,'wrong Record')
++ start=body.index(heading)
++ require(re.findall(r'\[\[Page (H[0-9]+)\]\]',body[:start])[-1]==page,'wrong page')
++ lead=heading+f' The Acting CHAIR. It is now in order to consider amendment No. {num} printed in part {part} of House Report {report}. Mr. MASSIE. '+('Mr. Chair' if c=='118' else 'Madam Chair')+', I have an amendment at the desk. The Acting CHAIR. The Clerk will designate the amendment. The text of the amendment is as follows:'
++ require(body.startswith(lead,start),'on behalf or different speaker')
++ end=body.index('The Acting CHAIR. Pursuant to House Resolution '+rule,start+len(lead))
++ excerpt=body[start+len(lead):end]
++ require(anchor in excerpt and 'Offered by' not in excerpt,'wrong operative text')
++ amounts=[int(k.replace(',','')) for k in re.findall(r'\$([0-9,]+)',excerpt)]
++ require(amounts=={'235':[3300000000],'236':[475000000,500000000,845100000,50000000,50000000,29900000,50000000,100000000]}.get(aid,[]),'wrong funding text')
++ who=role(x['member'],'M001184',sponsor.findtext('bioguideId'),set())
++ label={'offered-in-own-name':'Sponsored and offered personally','vote-evidence-only':'Vote evidence only'}[who]
++ detail='Massie was the named sponsor and floor presenter. A recorded vote alone is not evidence of authorship.'
++ item=dict(label=label,detail=detail,role=who,order=order,number=aid,printed=f'Part {part} No. {num}',heading=heading,report=report,amounts=amounts)
++ url=f'https://www.govinfo.gov/content/pkg/CREC-{day}/html/CREC-{day}-pt1-PgH{article}.htm'
++ return url,dict(kind='Amendment role check',lane='amendment-role-only',scope=scope+' The amendment failed. This was not final passage.',initiative=item)
+diff --git a/local-preview/coverage-analyst/supplement.py b/local-preview/coverage-analyst/supplement.py
+--- a/local-preview/coverage-analyst/supplement.py
++++ b/local-preview/coverage-analyst/supplement.py
+@@ -20,7 +20,7 @@
+ def check_statement(entry,directory):
+  shape(entry,'roll version locator anchor mode clerk status text'+(' earlier' if isinstance(entry,dict) and entry.get('mode')=='concurrence' else ''))
+  require(all(type(x) is str and x.strip() for x in entry.values()),'non-text metadata')
+- require(entry['mode'] in ('replay','context','concurrence'),'unsupported mode')
++ require(entry['mode'] in ('replay','context','concurrence','initiative'),'unsupported mode')
+  for k in evidence_keys(entry):
+   h=entry[k]
+   require(re.fullmatch('[0-9a-f]{64}',h),'invalid hash')
+@@ -33,7 +33,7 @@
+  r=ET.fromstring(blobs[a['clerk']]);md=r.find('vote-metadata').findtext
+  day=datetime.strptime(md('action-date'),'%d-%b-%Y').date().isoformat()
+  c,n,session=md('congress'),md('rollcall-num'),md('session')[0]
+- require((md('chamber'),md('committee'))==((None,'U.S. House of Representatives') if day[:4]=='2023' and md('chamber') is None else ('U.S. House of Representatives',None)) and c+'-'+session+':'+n==x['key'] and day[:4]+n==x['roll'],'chamber/session/roll')
++ require((md('chamber'),md('committee'))==((None,'U.S. House of Representatives') if (day[:4]=='2023' or a['mode']=='initiative') and md('chamber') is None else ('U.S. House of Representatives',None)) and c+'-'+session+':'+n==x['key'] and day[:4]+n==x['roll'],'chamber/session/roll')
+  require(md('vote-question')==x['question'] and md('amendment-author')==x.get('amendment',x.get('descriptor')),'motion or author')
+  xml=f'https://clerk.house.gov/evs/{day[:4]}/roll{int(n):03d}.xml'
+  require(x['xml']==xml and x['vote']=='https://clerk.house.gov/Votes/'+x['roll'],'Clerk identity')
+@@ -47,7 +47,10 @@
+  v=a['version']; body=' '.join(html.unescape(blobs[a['text']].decode()).split())
+  question=x['question'];author=md('amendment-author')
+  stage_data={}
+- if a['mode']=='concurrence':
++ if a['mode']=='initiative':
++  from initiative import check_role
++  url,stage_data=check_role(b,x,a,md,day,xml,body)
++ elif a['mode']=='concurrence':
+   from senate import reconcile
+   stage_data=reconcile(b,x,a,blobs,md,day,xml,body)
+   url=f'https://www.govinfo.gov/content/pkg/BILLS-{v}/html/BILLS-{v}.htm'
+@@ -105,12 +108,12 @@
+ 
+ def project(model,pin,manifest,blobs):
+  m=model['member'];shape(manifest,'schema source_parent member entries')
+- require(manifest['schema'] in ('pf-supplement/1','pf-supplement/2') and manifest['source_parent']==pin and m==manifest['member'],'stale parent or wrong member')
++ require(manifest['schema'] in ('pf-supplement/1','pf-supplement/2','pf-supplement/3') and manifest['source_parent']==pin and m==manifest['member'],'stale parent or wrong member')
+  items=manifest['entries']
+  require(type(items)==list and 0<len(items)<=64,'empty batch')
+  for a in items:
+   check_statement(a,blobs)
+-  require((a['mode']=='concurrence')==(manifest['schema']=='pf-supplement/2'),'mixed proof schema')
++  require(manifest['schema']=={'concurrence':'pf-supplement/2','initiative':'pf-supplement/3'}.get(a['mode'],'pf-supplement/1'),'mixed proof schema')
+  require(len({a['roll'] for a in items})==len(items),'duplicate batch')
+  require(set(blobs)=={a[k]for a in items for k in evidence_keys(a)},'unbound file')
+  rows=model['rows'].copy();delta=[]
+@@ -122,6 +125,7 @@
+   rows[i]=y
+   delta.append(dict(roll=i,mode=a['mode'],before=x['state'],after=y['state'],mark=y['mark'],version=y['version'],locator=y['locator'],vote=y['vote'],text=y['text'],anchor=a['anchor']))
+  result=model|dict(rows=rows,states=Counter(r['state']for r in rows.values()),edition='verified supplement · context and replay only',history=model.get('history',[])+delta)
++ if manifest['schema']=='pf-supplement/3':result['edition']='verified amendment roles · no ranking change'
+  return result
+ 
+ def read_state(con,m):
+diff --git a/local-preview/coverage-analyst/readback.py b/local-preview/coverage-analyst/readback.py
+--- a/local-preview/coverage-analyst/readback.py
++++ b/local-preview/coverage-analyst/readback.py
+@@ -13,7 +13,7 @@
+ let state='',limit=25,active='2024517';
+ const buttons={};
+ function action(el,label,fn){const b=add(el,'button',label);b.onclick=fn;return b}
+-function caption(x){return x.roll.slice(0,4)+' · Roll '+x.roll.slice(4)+' · '+(x.measure||x.title||x.question)}
++function caption(x){return x.roll.slice(0,4)+' · Roll '+x.roll.slice(4)+' · '+(x.measure||x.title||x.question)+(x.initiative?' · '+x.initiative.printed:'')}
+ function reset(){state='';$('q').value='';$('kind').value='';limit=25}
+ for(const [key,label] of Object.entries(labels)){
+  const b=action($('counts'),'',()=>{const next=state===key?'':key;reset();state=next;refresh()});
+@@ -43,6 +43,13 @@
+   if(x.kind==='Review control')add(pane,'p','A retrieval check, not a standalone issue position.').className='flag';
+   add(pane,'p',Array.isArray(x.scope)?x.scope.join(' · '):x.scope);
+  }
++ if(x.initiative){
++  add(pane,'h3',x.initiative.label);
++  add(pane,'p',x.initiative.detail);
++  add(pane,'p','Only these selected amendments were checked for roles. No conclusion about other initiatives or cosponsorship.').className='flag';
++  add(pane,'p','Clerk order '+x.initiative.order+' · '+x.initiative.printed+' · H.Amdt. '+x.initiative.number);
++  add(pane,'p','Find in the Record: '+x.initiative.heading+'.');
++ }
+  if(x.version)add(pane,'p',[x.version,x.locator].filter(Boolean).join(' · '));
+  if(x.display)add(pane,'p','Reader: '+x.display.route+' / '+x.display.step);
+  if(x.display?.precision==='shared-article-no-page-label')add(pane,'p','Shared article; the reader does not name the precise page.').className='flag';
+@@ -56,7 +63,7 @@
+ }
+ function refresh(){
+  const needle=$('q').value.toLowerCase().replace(/[^a-z0-9]/g,'');
+- const list=all.filter(x=>(!state||x.state===state)&&(!$('kind').value||x.kind===$('kind').value)&&(!needle||[x.roll,x.key,x.measure,x.title,x.question,x.amendment,x.descriptor,x.scope,x.version].some(v=>v&&String(v).toLowerCase().replace(/[^a-z0-9]/g,'').includes(needle))));
++ const list=all.filter(x=>(!state||x.state===state)&&(!$('kind').value||x.kind===$('kind').value)&&(!needle||[x.roll,x.key,x.measure,x.title,x.question,x.amendment,x.descriptor,x.scope,x.version,x.initiative?.label,x.initiative?.printed,x.initiative?.heading,x.locator].some(v=>v&&String(v).toLowerCase().replace(/[^a-z0-9]/g,'').includes(needle))));
+  Object.entries(buttons).forEach(([k,b])=>b.setAttribute('aria-pressed',state===k));
+  $('status').textContent=list.length+' questions · showing '+Math.min(limit,list.length);
+  $('rows').replaceChildren();
+diff --git a/local-preview/coverage-analyst/test_initiative.py b/local-preview/coverage-analyst/test_initiative.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/test_initiative.py
+@@ -0,0 +1,63 @@
++from test_senate import prepare,command,D,PIN3,unittest,copy,tempfile,request
++from supplement import *
++from initiative import role,CASES
++from transfer import render_checked
++PIN4={'F000477':'402dc4b5a9e91f6841e3d2c944bb657ea19b9d9d9fabe7673e33336bbf1b987a','M001184':'524d93b7db53635d992ae0bc4f0a83a324a05913be7433e2eebbda4d436a1e7a'}
++def prior(db,m):
++ p,_=prepare(db,m)
++ head=command(db,m,p,'--ingest',str(D/(m+'.senate.json')),'--expected',PIN3[m])['head']
++ raw=(D/(m+'.initiative.json')).read_bytes()
++ require(digest(raw)==PIN4[m] and parse(raw)['source_parent']==head,'wrong parent')
++ return head,parse(raw)
++def finish(db,m,head,f):
++ out=command(db,m,head,'--ingest',str(D/(m+'.initiative.json')),'--expected',PIN4[m])
++ require(command(db,m,out['head'],'--html',str(f))==out,'fresh export drift')
++ return out
++class Initiative(unittest.TestCase):
++ def setUp(self):
++  t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
++  self.db=Path(t.name)/'work.db'
++ def test_distinct_roles(self):
++  self.assertEqual(role('A','A','A',set()),'offered-in-own-name')
++  self.assertEqual(role('A','A','B',set(),True),'presented-for-another')
++  self.assertEqual(role('A','B','A',set(),True),'sponsor-represented')
++  self.assertEqual(role('A','B','B',{'A'}),'cosponsor')
++  self.assertEqual(role('A','B','B',set()),'vote-evidence-only')
++  with self.assertRaises(ValueError):role('A','A','B',set())
++ def test_roles_on_reopen(self):
++  for m in NAMES:
++   h,o=prior(self.db,m);before,_=run(self.db,m,h)
++   f=self.db.parent/(m+'.html')
++   out=finish(self.db,m,h,f)
++   new,p=run(self.db,m,out['head'])
++   delta={i:x for i,x in new['rows'].items() if x!=before['rows'][i]}
++   self.assertEqual(set(delta),set(CASES))
++   self.assertEqual(new['states'],{'linked':40 if m=='F000477' else 38,'reviewed-not-linked':211 if m=='F000477' else 213,'hold':3,'unjoined':1695})
++   self.assertEqual(out['history'][:-4],before['history'])
++   for i,x in delta.items():
++    own=m=='M001184'
++    self.assertEqual((x['direct_weight'],x['result'],x['mark']),(0,'Failed','Aye' if own or i=='2026243' else 'No'))
++    self.assertEqual(x['initiative']['role'],'offered-in-own-name' if own else 'vote-evidence-only')
++    self.assertEqual(x['initiative']['order'],CASES[i][2])
++   self.assertEqual(sum(delta['2026244']['initiative']['amounts']),2100000000)
++   self.assertNotIn(next(z for z in NAMES if z!=m),f.read_text())
++   report,doc=render_checked(self.db,m,p,D/'blobs')
++   self.assertIn('SA 6715 failed',doc);self.assertIn('What repeats across packages?',doc)
++   with self.assertRaises(ValueError):run(self.db,m,p,request(o|dict(source_parent=p)))
++   print(m,p,digest(f.read_bytes()),digest(doc.encode()))
++ def test_nearby_and_proxy(self):
++  m='F000477';h,o=prior(self.db,m);before,_=run(self.db,m,h)
++  for j in [0,1,2,3]:
++   for k in ['version','clerk','locator','anchor']:
++    alt=copy.deepcopy(o);alt['entries'][j][k]=alt['entries'][j^1][k]
++    with self.assertRaises(ValueError):run(self.db,m,h,request(alt))
++  for j,k,l,r in [(0,'text','Amendment No. 59 Offered by Mr. Massie','Amendment No. 59 Offered by Mr. Roy'),(1,'text','I have an amendment at the desk.','I have an amendment at the desk on behalf of Mr. Roy.'),(2,'status','Amendment (A005) offered by Mr. Massie.','Amendment (A005) offered by Mr. Massie on behalf of another.'),(2,'status','<bioguideId>M001184','<bioguideId>F000477'),(3,'status','<sponsors>','<cosponsors><item><bioguideId>F000477</bioguideId></item></cosponsors><sponsors>'),(3,'text','$845,100,000','$845,101,000'),(3,'text','obligated or expended for Jordan','obligated or expended for Israel'),(0,'status','(A029) Failed','(A030) Failed')]:
++   with self.subTest(index=j,old=l):
++    alt=copy.deepcopy(o);a=alt['entries'][j]
++    parts=request(alt)[2];old=a[k];src=parts.pop(old);self.assertIn(l.encode(),src)
++    changed=src.replace(l.encode(),r.encode());parts[digest(changed)]=changed
++    for b in alt['entries']:
++     if b[k]==old:b[k]=digest(changed)
++    with self.assertRaises(ValueError):run(self.db,m,h,(enc(alt),digest(enc(alt)),parts))
++  self.assertEqual(run(self.db,m,h),(before,h))
++if __name__=='__main__':unittest.main()
+diff --git a/local-preview/coverage-analyst/browser_initiative.py b/local-preview/coverage-analyst/browser_initiative.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/browser_initiative.py
+@@ -0,0 +1,56 @@
++"""Exercise fresh read-only exports with real controls; all external destinations intercepted."""
++from playwright.sync_api import sync_playwright
++from test_initiative import D,prior,finish
++from intake import import_record,digest,NAMES
++import tempfile,os
++from pathlib import Path
++with tempfile.TemporaryDirectory() as td,sync_playwright() as p:
++ b=p.chromium.launch(executable_path=os.environ.get('CHROME','/tmp/chromium'),args=['--no-sandbox'])
++ db=Path(td)/'review.db'
++ for m in NAMES:
++  pin,_=prior(db,m)
++  f=Path(td)/(m+'.html')
++  first=finish(db,m,pin,f)
++  for width in [390,1440]:
++   ctx=b.new_context(viewport={'width':width,'height':844})
++   hits=[];errors=[]
++   ctx.route('https://**',lambda r:r.abort())
++   ctx.on('request',lambda r:hits.append(r.url) if r.url.startswith('https:') else None)
++   q=ctx.new_page();q.on('pageerror',lambda e:errors.append(str(e)))
++   q.set_default_timeout(3000)
++   q.goto(f.as_uri())
++   pane=q.locator('#pane')
++   q.get_by_role('heading',name='Evidence history').wait_for()
++   assert not hits
++   q.locator('#kind').select_option('Amendment role check')
++   assert q.locator('#rows button').count()==4
++   q.locator('#clear').click()
++   for x in first['history']:
++    q.locator('#q').fill(x['roll'])
++    assert q.locator('#rows button').count()==1
++    q.locator('#rows button').first.click()
++    assert x['locator'] in pane.inner_text() and x['version'] in pane.inner_text()
++    assert 'Recorded mark: '+x['mark'] in pane.inner_text()
++    if x['mode']=='context':assert 'Context only.' in pane.inner_text()
++    links=[('Voted text','text'),('Clerk vote','vote')]
++    if x['mode']=='concurrence':
++     assert 'voice vote' in pane.inner_text() and 'Context only.' in pane.inner_text()
++     assert ('permanent fentanyl scheduling' if x['roll']=='2024514' else 'SA 6715 failed') in pane.inner_text()
++     x['eh']=x['text'].replace('eas/','eh/').replace('eas.htm','eh.htm')
++     x['status']='https://www.govinfo.gov/bulkdata/BILLSTATUS/'+x['version'][:3]+'/hr/BILLSTATUS-'+x['version'][:-3]+'.xml'
++     links+=[('Earlier House text','eh'),('Bill status','status')]
++    if x['mode']=='initiative':
++     assert ('Sponsored and offered personally' if m=='M001184' else 'Vote evidence only') in pane.inner_text()
++     assert 'This was not final passage' in pane.inner_text() and 'Only these selected amendments' in pane.inner_text()
++     assert 'Offered by Mr. Massie' in pane.inner_text()
++     x['status']='https://www.govinfo.gov/bulkdata/BILLSTATUS/'+('118/hr/BILLSTATUS-118hr4820.xml' if x['roll'].startswith('2023') else '119/hr/BILLSTATUS-119hr8595.xml')
++     links+=[('Bill status','status')]
++    for name,key in links:
++     a=pane.get_by_role('link',name=name,exact=True)
++     assert a.get_attribute('href')==x[key]
++     with ctx.expect_event('request',predicate=lambda r:r.url==x[key]):a.click(no_wait_after=True)
++    assert q.evaluate('document.documentElement.scrollWidth<=innerWidth')
++   assert not errors and len(hits)==34
++   print(m,width,len(hits),digest(f.read_bytes()))
++   ctx.close()
++ b.close()
