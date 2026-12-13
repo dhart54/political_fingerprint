@@ -1,11 +1,12 @@
 """Explicit offline experiment. No selector imports this module."""
 import json
 from app.editorial_presentations import selector
+from house_index import QUESTIONS, reconcile
 from member_first import OWNERS, Binding, Review, Trust, admit, catalog, encode
 
 EDITION = 'fixture-shadow-v1'
 ISSUE = 'JUSTICE_PUBLIC_SAFETY'
-BALLOTS = {'2023236': 118, '202532': 119, '202533': 119}
+BALLOTS = {key: q.congress for key, q in QUESTIONS.items()}
 ROLES = {'mock-sponsor', 'mock-voice', 'mock-offer', 'mock-cosign'}
 
 
@@ -62,7 +63,7 @@ def baseline(owner, partitions):
         member_bioguide_id=owner, scope='119', review_states=[])
 
 
-def shadow(owner, partitions):
+def shadow(owner, partitions, *, index_pins=None):
     data = partitions[owner]
     actions = catalog()
     stages = data['stages']
@@ -82,7 +83,8 @@ def shadow(owner, partitions):
             k = receipt['canonical_action_id']
             a = actions[k]
             before[k] = 'receipt consistent'
-            if (receipt['vote_sources'] != [a.source] or receipt['action_meaning_sources'] != [a.evidence]
+            if (reconcile(a, receipt, EDITION, index_pins or {}) is None
+                    or receipt['action_meaning_sources'] != [a.evidence]
                     or receipt['congress_scope'] != [congress]):
                 holds[k] = 'source mismatch'
     for k, stage in stages.items():

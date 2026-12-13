@@ -78,7 +78,7 @@ def compare(owner, inv, sel, pins):
     for index in (data['trust'].bindings, data['trust'].reviews):
         require(all(o == owner and e == EDITION and k in observed for o,e,k in index),
                 'foreign trust partition')
-    replay = json.loads(shadow(owner, {owner:data}))
+    replay = json.loads(shadow(owner, {owner:data}, index_pins=pins))
     require(sel.shadow_pin == digest(replay), 'shadow drift')
     groups = replay['packet']['groups']
     units = {k:i for i,g in enumerate(groups) for k in g['variants']}
