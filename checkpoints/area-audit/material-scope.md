@@ -1,0 +1,7 @@
+# Material question test · frozen scope
+
+Baseline 573588de20959eebcd8cf9d7cb7fc8df8367525b. Compare the existing Justice passage candidates H.R. 467 (118th, Roll 237) and H.R. 27 (119th, Roll 33). The candidate question is whether to add a class of fentanyl-related substances to Schedule I under section 202(c) of the Controlled Substances Act. Use H.R. 3019 as the same-area near miss.
+
+1. Verify each actual House disposition and the complete class instruction including boundaries, exceptions and applicable timing. Require the same regulated object, statutory lever, operative consequence and meaningful overlap in scope. A changed qualifier limits the intersection. Missing proof stays unknown.
+2. Evaluate episode independence separately under independence.md. A fresh House question in another Congress can repeat the same proposal. Do not count a reintroduction, companion, return or substantially repeated operative proposal twice just because vehicles or dates differ. Identify a material change in mechanism or a distinct legislative problem before treating the episodes as independent. Do not count components of a package as separate votes.
+3. A question match cannot establish owner eligibility. Require both exact decision digests and separate trusted owner and source bindings for the same owner and edition. Test synthetic positive and negative cases only. Public inputs leave attribution unknown. No direction, preference or initiative follows.
