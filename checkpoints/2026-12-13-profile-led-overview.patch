@@ -1,0 +1,194 @@
+UNRELEASED SOURCE CHECKPOINT. Not applied to this branch's app.
+Requires the exact disposable overview preimage and verified same-member initiative input via 968ec880696675e4b7c031c41e33517af1b0885d. Original HTML, evidence fixtures and generated previews are retained separately.
+Expose an exact same-member What they led panel, without changing rank, other routes, sealed kit or production. Scripted browser checks do not substitute for human reader trials.
+
+diff --git a/local-preview/coverage-analyst/bridge.py b/local-preview/coverage-analyst/bridge.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/bridge.py
+@@ -0,0 +1,83 @@
++"""Add one local disclosure to the pinned private portable overview only. Never alter a live app."""
++from base64 import b64encode
++from hashlib import sha256
++from pathlib import Path
++from xml.etree import ElementTree as ET
++import json
++BASE='3475beba063f7f01eaf118c51a103d28c9dd70b48c07d905e0c071fa6c37b01c'
++PINS={'F000477':('Valerie Foushee','616014ccc58cf64343b2a4b613ab80ef35c545dbd4023a872fe17c5e3d106dfa',7),
++'M001184':('Thomas Massie','cef140f5aad201eb82f561403bdd578d28729111c92a408671c36c34107f4d05',18)}
++D=Path(__file__).resolve().parent
++def need(ok,why):
++ if not ok:raise ValueError(why)
++def digest(b):return sha256(b).hexdigest()
++def csp(s):return b64encode(sha256(s.encode()).digest()).decode()
++def inner(doc,tag):
++ a,b='<'+tag+'>','</'+tag+'>'
++ need(doc.count(a)==(2 if tag=='script' else 1) and doc.count(b)==1,'nonunique '+tag)
++ return doc.split(a,1)[1].split(b)[0]
++def role(m,raw):
++ name,pin,count=PINS[m]
++ need(digest(raw)==pin,'member, role or locator changed')
++ node=ET.fromstring('<div>'+inner(raw.decode(),'main')+'</div>')
++ need(node.findtext('header/p/strong')==name and len(node.findall('.//a'))==count,'foreign role evidence')
++ need(node.findtext('header/small')=='POLITICAL FINGERPRINT / WHAT THEY LED','not a role reader')
++ # The overview already carries its own member heading.
++ top=node.find('header');top.remove(top.find('small'));top.remove(top.find('p'))
++ def item(el):
++  need(el.tag in ('div','header','h1','h2','p','article','small','nav','details','summary','section','footer','a','strong'),'unsupported element')
++  if el.tag=='a':
++   need(set(el.attrib)=={'href','target','rel'} and el.get('target')=='_blank' and el.get('rel')=='noopener noreferrer' and el.get('href').startswith('https://'),'unexpected link')
++  else:need(not el.attrib,'unexpected attributes')
++  children=[]
++  if el.text and el.text.strip(): children.append(el.text)
++  for child in el:
++   children.append(item(child))
++   if child.tail and child.tail.strip():children.append(child.tail)
++  tag={'h1':'h3','h2':'h4','header':'div'}.get(el.tag,el.tag)
++  return [tag,el.attrib,children]
++ return item(node)
++STYLE="""
++#led-check {border:1px solid #9eb9ab;border-radius:12px;background:#f3f8f3;color:#173e33}
++#led-check summary {cursor:pointer;display:list-item;min-height:44px;padding:12px 14px;font-weight:650}
++#led-check > div {padding:0 15px 14px;line-height:1.5}
++#led-check article,#led-check section {margin:12px 0;background:white;border-radius:9px;border:1px solid #c3d5cb;padding:14px}
++#led-check h3,#led-check h4 {font:normal 24px/1.18 Georgia,serif;margin:8px 0}
++#led-check h4 {font-size:21px}
++#led-check small,#led-check footer {font-size:14px;color:#47635b}
++#led-check nav {display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
++#led-check a {display:inline-block;color:#084f40;border:1px solid #99b6a9;border-radius:6px;padding:10px;min-height:44px;font-size:15px;font-weight:600;text-decoration:underline}
++@media(max-width:500px){#led-check h3 {font-size:21px;margin:4px 0}#led-check article {padding:10px;margin:8px 0}#led-check > div {padding:0 10px 12px;line-height:1.4}#led-check h4 {margin:4px 0;font-size:20px}}
++#led-check details {border-top:1px solid #c6d3ce;margin-top:12px}
++#led-check summary:focus-visible,#led-check a:focus-visible {outline:3px solid #bc7116}
++"""
++POINT='            member === \'F000477\' && /*#__PURE__*/ (0,jsx_runtime.jsx)(PatternIndex, {}),'
++def build(pre,readers):
++ need(digest(pre)==BASE,'portable preimage mismatch')
++ need(set(readers)==set(PINS),'missing or extra member')
++ payload=json.dumps({m:role(m,readers[m]) for m in PINS},ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
++ # Resolve the selected member on every render, not a prior selection or URL substring.
++ addition="""            (() => {
++              const evidence=Object.freeze(PAYLOAD);
++              if (!Object.hasOwn(evidence,member)) return null;
++              const mount=(v,k)=>typeof v==='string'?v:(0,jsx_runtime.jsx)(v[0],{...v[1],children:v[2].map(mount)},k);
++              return (0,jsx_runtime.jsxs)('details',{id:'led-check',children:[
++                (0,jsx_runtime.jsx)('summary',{children:'What they led'}),
++                mount(evidence[member],member)
++              ]},member);
++            })(),
++""".replace('PAYLOAD',payload)
++ doc=pre.decode()
++ js=inner(doc,'script');css=inner(doc,'style')
++ need(js.count(POINT)==1 and js.index('function MemberFirstView(')<js.index(POINT),'overview drift')
++ for before,after in [(js,js.replace(POINT,addition+POINT)),(css,css+STYLE)]:
++  need(doc.count(before)==1 and doc.count(csp(before))==1,'unexpected CSP or body')
++  doc=doc.replace(before,after,1).replace(csp(before),csp(after),1)
++ need(csp(inner(doc,'script')) in doc and csp(inner(doc,'style')) in doc,'CSP invalid')
++ return doc.encode()
++def inputs():return (D/'preimage.html').read_bytes(),{m:(D/'led'/(m+'-led.html')).read_bytes() for m in PINS}
++if __name__=='__main__':
++ import sys
++ out=build(*inputs())
++ with Path(sys.argv[1]).open('xb') as f:f.write(out)
++ print(digest(out),len(out))
+diff --git a/local-preview/coverage-analyst/test_bridge.py b/local-preview/coverage-analyst/test_bridge.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/test_bridge.py
+@@ -0,0 +1,28 @@
++from bridge import *
++import subprocess,tempfile,sys,unittest
++class Bridge(unittest.TestCase):
++ def test_direct(self):
++  before,readers=inputs()
++  after=build(before,readers)
++  self.assertEqual(after,(D/'profile.html').read_bytes())
++  for tag in ['script','style']:
++   self.assertIn(csp(inner(after.decode(),tag)),after.decode())
++  self.assertEqual(inner(after.decode(),'style'),inner(before.decode(),'style')+STYLE)
++  self.assertNotIn('unsafe-inline',after.decode().split('</head>')[0])
++  self.assertEqual(digest((D/'preimage.html').read_bytes()),BASE)
++ def test_mismatch(self):
++  before,r=inputs()
++  f,m=PINS
++  with self.assertRaises(ValueError):build(before+b' ',r)
++  for wrong in [{f:r[m],m:r[f]},{f:r[f]},r|{'foreign':r[f]}]:
++   with self.assertRaises(ValueError):build(before,wrong)
++  for who,old,new in [(f,'Primary sponsor','Cosponsor'),(f,'7733ih','7733enr'),(m,'Amdt-6.pdf','Amdt-8.pdf'),(m,'H4518','H4520'),(m,'Nay','Aye'),(m,'voice vote','recorded vote'),(f,'H4518','H4520')]:
++   self.assertIn(old.encode(),r[who])
++   with self.assertRaises(ValueError):build(before,r|{who:r[who].replace(old.encode(),new.encode())})
++ def test_recreate(self):
++  with tempfile.TemporaryDirectory() as t:
++   out=Path(t)/'new.html'
++   subprocess.run([sys.executable,str(D/'bridge.py'),str(out)],check=True)
++   self.assertEqual(out.read_bytes(),(D/'profile.html').read_bytes())
++   self.assertNotEqual(subprocess.run([sys.executable,str(D/'bridge.py'),str(out)],stderr=subprocess.DEVNULL).returncode,0)
++if __name__=='__main__':unittest.main()
+diff --git a/local-preview/coverage-analyst/browser_bridge.py b/local-preview/coverage-analyst/browser_bridge.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/browser_bridge.py
+@@ -0,0 +1,64 @@
++"""Local-only comparison to the unchanged preimage; never sends an external request."""
++from bridge import *
++from playwright.sync_api import sync_playwright
++import os
++pre,readers=inputs()
++assert build(pre,readers)==(D/'profile.html').read_bytes()
++def clean(page):
++ return page.locator('#app').evaluate("""node=>{const root=node.cloneNode(true);root.querySelector('#led-check')?.remove();return root.innerHTML}""")
++with sync_playwright() as pw:
++ b=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox'])
++ for w in [390,1440]:
++  ctx=b.new_context(viewport={'width':w,'height':844});ctx.set_default_timeout(4500)
++  hits=[];errors=[]
++  ctx.route('https://**',lambda r:r.abort())
++  ctx.on('request',lambda r:hits.append(r.url) if r.url.startswith('https:') else None)
++  ref=ctx.new_page();page=ctx.new_page()
++  for p,f in [(ref,'preimage.html'),(page,'profile.html')]:
++   p.on('pageerror',lambda e:errors.append(str(e)))
++   p.goto((D/f).as_uri())
++   p.get_by_role('heading',name='Choose a representative').wait_for()
++  assert clean(ref)==clean(page) and not hits
++  for m,(name,pin,n) in PINS.items():
++   for p in [ref,page]:
++    p.get_by_role('link',name=name,exact=True).click()
++    p.locator('#first-view').wait_for()
++   assert clean(ref)==clean(page)
++   root=page.locator('#led-check')
++   choice=root.locator(':scope > summary')
++   assert choice.inner_text()=='What they led' and not root.evaluate('el=>el.open')
++   rect=choice.bounding_box();assert rect['height']>=44 and rect['y']+rect['height']<=844,rect
++   choice.click()
++   assert root.evaluate('el=>el.open')
++   first=root.locator('a').first.bounding_box()
++   assert first['y']+first['height']<=844,first
++   assert ('shows proposals' if m=='F000477' else 'No individual vote') in root.inner_text()
++   assert ('verification error' if m=='F000477' else 'OB-GYN') not in root.inner_text()
++   for a in root.locator('details summary').all():a.click()
++   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
++   want=[(a.text,a.get('href')) for a in ET.fromstring('<div>'+inner(readers[m].decode(),'main')+'</div>').findall('.//a')]
++   assert n==len(want)==root.locator('a').count()
++   offset=len(hits)
++   for a,(text,url) in zip(root.locator('a').all(),want):
++    assert a.get_attribute('href')==url and a.inner_text()==text
++    assert a.get_attribute('target')=='_blank' and a.bounding_box()['height']>=44
++    with ctx.expect_event('request',predicate=lambda r:r.url==url):a.click(no_wait_after=True)
++   assert hits[offset:]==[u for _,u in want]
++   for label in ['Education','Health','Justice / Public Safety','Immigration']:
++    for p in [ref,page]:
++     p.get_by_role('navigation',name='Choose an issue for this representative').get_by_role('link',name=label,exact=True).click()
++     p.locator('#reviewed-analysis').wait_for()
++    assert root.count()==0 and clean(ref)==clean(page),(name,label)
++    for p in [ref,page]:
++     p.get_by_role('navigation',name='Choose an issue for this representative').get_by_role('link',name='Overview',exact=True).click()
++     p.locator('#first-view').wait_for()
++    assert clean(ref)==clean(page) and not root.evaluate('el=>el.open')
++   choice.click()
++   for p in [ref,page]:
++    p.get_by_role('link',name='Switch representative',exact=True).click()
++    p.get_by_role('heading',name='Choose a representative').wait_for()
++   assert root.count()==0 and clean(ref)==clean(page)
++   print(w,m,n,'exact targets; 4 route round trips; first action at',rect['y'])
++  assert len(hits)==25 and not errors,errors
++  ctx.close()
++ b.close()
