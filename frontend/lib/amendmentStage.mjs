@@ -1,3 +1,4 @@
+import overnight from "./overnightOffers.mjs";
 import changes from "./offerChanges.mjs";
 import reportParts from "./reportParts.mjs";
 import printedOffers from "./printedOffers.mjs";
@@ -141,6 +142,18 @@ function individualDetail(context, row, pin, packet) {
   const outcomes = pin.decision.result === "agreed to" ? ["agreed to"] : ["failed", "rejected"];
   for (const item of [row, row.raw_evidence, row.governed_receipt_projection]) {
     if (!item) continue;
+    // A matching outer roll cannot repair a different question inside the receipt.
+    const vote = item.vote_context;
+    if (vote != null && (typeof vote !== "object" || Array.isArray(vote)
+        || (vote.canonical_action_id != null && vote.canonical_action_id !== pin.action)
+        || (vote.rollcall_number != null && vote.rollcall_number !== row.rollcall_number)
+        || (vote.vote_date != null && vote.vote_date !== pin.recorded)
+        || (vote.source_url != null && !pin.voteSources.includes(vote.source_url))
+        || (vote.report != null && vote.report !== pin.report)
+        || (vote.printed != null && String(vote.printed) !== pin.printed))) return null;
+    if ([item, vote].some(detail => detail && (
+      (detail.offer_date != null && detail.offer_date !== pin.offer?.date)
+      || (detail.offer_source != null && detail.offer_source !== pin.offer?.source)))) return null;
     if (item.en_bloc != null || item.package_number != null || item.vote_context?.package_number != null
         || item.component_number != null || item.component_id != null || item.component_numbers != null
         || item.rule_bridge != null || (item.report != null && item.report !== pin.report)
@@ -171,6 +184,7 @@ export function amendmentStage(context, row, available) {
   if (isProceduralContextRow(row)) return null;
   const single = individual.find(entry => entry.action === action)
     || printedOffers.find(entry => entry.action === action)
+    || overnight.find(entry => entry.action === action)
     || reportParts.find(entry => entry.action === action);
   if (single) return individualDetail(context, row, single, arguments.length === 2 ? single : available);
   const pin = stages.find((entry) => entry.action === action)

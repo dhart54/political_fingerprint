@@ -26,6 +26,18 @@ const { context, row, introduction, amendment, ruleRow, packageRow } = require("
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
 const props = { receiptContext: context, row, expanded: true };
 const card = render(Receipt, props);
+{
+  const [pin] = require("../lib/overnightOffers.mjs").default;
+  const fixture = require("./role-fixtures.mjs").partRow(75);
+  const show = patch => render(Receipt, { ...props, row: { ...fixture, ...patch } });
+  const bound = show({});
+  assert.match(bound, /Committee of the Whole rejected the amendment/);
+  for (const value of [pin.printing, pin.offer.source, pin.decision.source, "Jan 26, 2023", "Jan 27, 2023"]) {
+    assert.ok(bound.includes(value), value);
+  }
+  assert.doesNotMatch(bound, /data-verified-role|vote-pill|data-offer-change/);
+  assert.equal(show({ vote_context: { printed: 67 } }), show({ individual_offer: null }));
+}
 for (const pin of require("../lib/printedOffers.mjs").default) {
   const fixture = { ...row, canonical_action_id: pin.action, vote_date: pin.recorded,
     session: Number(pin.action.split(":")[2]), rollcall_number: Number(pin.action.split(":")[3]),
