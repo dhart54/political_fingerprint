@@ -66,12 +66,14 @@ function floorEvidenceConflict(context, row, proof) {
   if (!matchesFloor(row, proof) || row.governed_receipt_control
       || row.interpretation_review_state === "not_yet_in_reviewed_interpretation"
       || (raw && (!matchesFloor(raw, proof) || !sameMember(raw, context)))
-      || (projection && (projection.canonical_action_id !== proof.action || !sameMember(projection, context)))) {
+      || (projection && (projection.canonical_action_id !== proof.action || !sameMember(projection, context)
+        || !matchesFloor({ ...row, ...projection }, proof)))) {
     return { disposition: "action_conflict" };
   }
   const allowed = (url) => proof.voteSources.includes(url);
   if (!allowed(row.source_url) || (raw && !allowed(raw.source_url))
-      || (projection && (!Array.isArray(projection.vote_sources) || !projection.vote_sources.length
+      || (projection && ((projection.source_url != null && !allowed(projection.source_url))
+        || !Array.isArray(projection.vote_sources) || !projection.vote_sources.length
         || !projection.vote_sources.every((source) => allowed(source?.url))))) {
     return { disposition: "source_conflict" };
   }

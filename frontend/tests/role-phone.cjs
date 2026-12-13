@@ -36,6 +36,18 @@ assert.ok(!stageCard.includes("data-verified-role"));
 assert.equal(stageCard.replace(/<section data-amendment-stage=.*?<\/section>/s, ""),
   render(Receipt, { ...stageProps, receiptContext: { ...stageProps.receiptContext, evidenceMemberId: null } }));
 assert.ok(!render(Receipt, { ...stageProps, expanded: false }).includes("data-amendment-stage"));
+// A stage conflict removes only the extra detail, never the producer's
+// original reader wording. No member positions are present in this fixture.
+const original = { canonical_action_id: stageProps.row.canonical_action_id,
+  exact_action_meaning: "Original reviewed explanation.", policy_question: "Original question?",
+  vote_sources: [{ url: stageProps.row.source_url }] };
+const reviewed = (changes) => render(Receipt, { ...stageProps, row: { ...stageProps.row,
+  governed_receipt_projection: { ...original, ...changes } } });
+const compatible = reviewed({});
+assert.ok(compatible.includes("Original reviewed explanation.") && compatible.includes("data-amendment-stage"));
+for (const changes of [{ stage: "EH" }, { question: "On Passage" }, { rollcall_number: 232 }]) {
+  assert.equal(reviewed(changes), compatible.replace(/<section data-amendment-stage=.*?<\/section>/s, ""));
+}
 const pending = render(Receipt, { ...stageProps, row: { ...amendment(231), vote_result: "pending" } });
 assert.ok(pending.includes("Text offered") && !pending.includes("Committee of the Whole rejected"));
 const other = { ...context, evidenceMemberId: "leg_valerie_p_foushee", legislatorId: "leg_valerie_p_foushee", memberBioguideId: "F000477" };
