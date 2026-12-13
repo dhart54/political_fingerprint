@@ -1,4 +1,4 @@
-import { passageSources } from "./passageSources.mjs";
+import { passageSources, passageVoteSources } from "./passageSources.mjs";
 import { readableOfficialVoteUrl } from "./officialVoteLinks.mjs";
 
 // Temporary exact legacy compatibility until this mixed limitation's authored copy is accepted.
@@ -47,10 +47,10 @@ export function buildPublicReceipt(row = {}) {
       row.uncertainty_note,
       projection || {},
     ),
-    voteSources: publicSources(
+    voteSources: passageVoteSources(row, publicSources(
       projection?.vote_sources || (row.source_url ? [row.source_url] : []),
       "vote",
-    ),
+    )),
     actionSources: passageSources(row, publicSources(
       projection?.action_meaning_sources || row.source_basis,
       "action",

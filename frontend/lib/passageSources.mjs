@@ -50,3 +50,34 @@ export function passageSources(row, sources) {
   if (!first.length) first.push({ url: floor, label: stages.get(floor) });
   return [...first, ...bound.filter(s => s.url === enrolled || s.url === law), ...other];
 }
+
+// House passage has its own recorded question even when an amendment cites
+// the identical bill and date. Do not infer a missing vote link from the pin.
+const housePassages = new Map([
+  ["house:119:1:83", [83, 1048, "2025-03-27"]],
+  ["house:119:1:151", [151, 2483, "2025-06-04"]],
+  ["house:119:1:33", [33, 27, "2025-02-06"]],
+]);
+
+export function passageVoteSources(row, sources) {
+  const pin = housePassages.get(row.canonical_action_id);
+  if (!pin || !sources.length) return sources;
+  const [roll, bill, day] = pin;
+  const html = "https://clerk.house.gov/Votes/2025" + roll;
+  const original = "https://clerk.house.gov/evs/2025/roll" + String(roll).padStart(3, "0") + ".xml";
+  const allowed = url => url === html || url === original;
+  const consistent = item => !item || (
+    (item.canonical_action_id == null || item.canonical_action_id === row.canonical_action_id)
+    && (item.rollcall_number == null || String(item.rollcall_number) === String(roll))
+    && (item.vote_date == null || item.vote_date === day)
+    && (item.chamber == null || item.chamber === "house")
+    && (item.congress == null || item.congress === 119)
+    && (item.session == null || String(item.session) === "1")
+    && (item.question == null || item.question === "On Passage")
+    && (item.source_url == null || allowed(item.source_url))
+    && (item.measure_reference == null || (item.measure_reference.congress === 119
+      && item.measure_reference.type === "hr" && item.measure_reference.number === bill)));
+  if (![row, row.raw_evidence, row.governed_receipt_projection].every(item =>
+    consistent(item) && consistent(item?.vote_context))) return [];
+  return sources.filter(source => allowed(source.url));
+}

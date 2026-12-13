@@ -46,3 +46,39 @@ test("other area controls retain their own exact links and labels", () => {
     assert.deepEqual(buildPublicReceipt(fixture(c)).actionSources, [{ label: "Bill or amendment text", url: c.text }]);
   }
 });
+
+const house = read("house-passage.json");
+test("the rejected threshold amendment is not the Education passage vote", () => {
+  const education = fixture(controls[0]);
+  const wrong = house[83].rejected.clerk.url;
+  const result = buildPublicReceipt({ ...education, source_url: wrong });
+  assert.deepEqual(result.voteSources, []);
+  assert.deepEqual(result.actionSources, buildPublicReceipt(education).actionSources);
+  assert.equal(result.exactActionMeaning, education.plain_english_summary);
+  assert.deepEqual(buildPublicReceipt({ ...education, governed_receipt_projection: {
+    vote_sources: [{ url: wrong }, { url: education.source_url }],
+  } }).voteSources, [{ label: "Official vote", url: education.source_url }]);
+});
+
+test("Clerk passage links remain independent of text and cannot cross questions", () => {
+  for (const c of controls.slice(0, 3)) {
+    const packet = c.roll === 151 ? JSON.parse(readFileSync(
+      new URL("../../checkpoints/stripped/health.json", import.meta.url))) : house[c.roll];
+    assert.equal(c.clerk, packet.clerk.url);
+    assert.equal(c.text, packet.eh.url);
+    const item = fixture(c);
+    const votes = patch => buildPublicReceipt({ ...item, ...patch }).voteSources;
+    assert.deepEqual(votes({ source_basis: [] }), [{ label: "Official vote", url: c.clerk }]);
+    const url = "https://clerk.house.gov/evs/2025/roll" + String(c.roll).padStart(3, "0") + ".xml";
+    assert.equal(votes({ source_url: url })[0].readableUrl, c.clerk);
+    for (const other of controls.filter(x => x !== c)) {
+      assert.deepEqual(votes({ source_url: other.clerk }), []);
+      assert.deepEqual(votes({ raw_evidence: other.action }), []);
+    }
+    for (const patch of [{ source_url: null }, { vote_context: { question: "On Agreeing to the Amendment" } },
+      { vote_date: "2025-01-01" }, { rollcall_number: c.roll - 1 },
+      { governed_receipt_projection: { vote_sources: [{ url: c.clerk + "?wrong" }] } }]) {
+      assert.deepEqual(votes(patch), []);
+    }
+  }
+});

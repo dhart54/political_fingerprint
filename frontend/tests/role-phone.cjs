@@ -184,6 +184,12 @@ async function check() {
     assert.equal(await page.getByText("S. 5 · Enrolled after House passage").isVisible(), true);
     assert.deepEqual(await show({ source_basis: [] }), [s5.source_url]);
     assert.deepEqual(await show({ vote_context: { rollcall_number: 22 } }), [s5.source_url]);
+    const education = project(owner, controls[0], pins(owner, controls[0]));
+    const adjacent = require("../../checkpoints/area-audit/house-passage.json")[83].rejected.clerk.url;
+    assert.deepEqual(await show(education), [education.source_url, controls[0].text]);
+    assert.deepEqual(await show({ ...education, source_url: adjacent }), [controls[0].text]);
+    assert.equal(await page.getByText(education.plain_english_summary, { exact: true }).isVisible(), true);
+    console.log("320px Education passage rejected the adjacent amendment link");
     console.log("320px Roll 23 source stages and withheld links passed");
     console.log("320px expanded receipt and two separate IH line fixtures passed");
   } finally {
