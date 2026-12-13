@@ -1,5 +1,7 @@
 """Four special-rule questions. No profile joins or ballot inputs."""
 from pathlib import Path
+from datetime import datetime
+from hashlib import sha256
 import json
 import re
 import sys
@@ -143,5 +145,65 @@ def report(directory):
     return dict(frozen=old['frozen'], previous=previous, matched=matches, unresolved=len(remaining))
 
 
+def compile_bridges(directory):
+    """Emit actor-free paths only after replay of both questions and the document checks."""
+    _, rows, packets = load(directory)
+    bridges = []
+    for key, row in rows.items():
+        p = packets[key]
+        rule, passed = identity(row, p)
+        boundary = scope(row, p)
+        prefix = f"house:{row['measure'][:3]}:{row['session']}:"
+        action, companion = prefix + key[4:], prefix + rule[4:]
+        rec = p['record']
+        # Dates are local Clerk dates. The Record issue can be the preceding day.
+        def clerk(item, code):
+            h = item['header']
+            return dict(stage='clerk', action=code, source=item['url'],
+                        date=datetime.strptime(h[1][:12], '%b %d, %Y').date().isoformat(),
+                        question=h[2].removeprefix('Vote Question: '),
+                        result=h[-1].removeprefix('Status: '))
+
+        def step(stage, code, source, excerpt):
+            return dict(stage=stage, action=code, source=source,
+                        sha256=sha256(excerpt.encode()).hexdigest())
+
+        original = clerk(p['clerk'], action)
+        require(original['date'] == row['recorded'], 'Clerk date')
+        pages = {'2023293':19, '2025188':18, '202640':9, '2026123':27}
+        floor = rec['url'] + '#page=' + str(pages[key])
+        first = [
+            step('reported-rule', action, p['reported']['url'], p['reported']['body']),
+            step('offered', action, floor, rec['offer']),
+            step('recorded', action, rec['url'], rec['question'] + rec['roll'] + rec['result']),
+            original,
+        ]
+        second = [
+            step('recorded', companion, rec['url'], rec['next'] + rec['nextRoll'] + rec['nextResult']),
+            clerk(p['resolution'], companion),
+            step('rule-digest', companion, p['digest']['url'], p['digest']['bridge']),
+        ]
+        if passed:
+            doc = p['adopted']
+            second.append(step('adopted-rule', companion, doc['url'], doc['body'] + doc.get('end', '')))
+        bridges.append(dict(action=action, parent=row['measure'], stage='rule-amendment',
+                            recorded=row['recorded'], question=row['question'],
+                            voteSources=[original['source'], row['xml']], page=row['page'],
+                            amendment=first, resolution=second, boundary=boundary))
+    return ('// Generated from verified House sources by checkpoints/rule-questions/four.py.\n'
+            'function freeze(value) {\n  if (value && typeof value === "object") {\n'
+            '    Object.values(value).forEach(freeze);\n    Object.freeze(value);\n  }\n  return value;\n}\n'
+            'export default freeze(' + json.dumps(bridges, indent=2) + ');\n')
+
+
 if __name__ == '__main__':
-    print(json.dumps(report(Path(sys.argv[1])), sort_keys=True))
+    directory = Path(sys.argv[1])
+    if sys.argv[2:]:
+        target = HERE.parents[1]/'frontend/lib/ruleBridges.mjs'
+        source = compile_bridges(directory)
+        if sys.argv[2:] == ['--write']:
+            target.write_text(source)
+        else:
+            require(sys.argv[2:] == ['--check'] and target.read_text() == source, 'bridge drift')
+    else:
+        print(json.dumps(report(directory), sort_keys=True))

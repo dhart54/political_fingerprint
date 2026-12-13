@@ -48,3 +48,31 @@ Only these four amendment rolls enter the delta. No rule or associated bill
 roll is counted again. Retain all index flags, inherited identifiers and
 formal-role holds, including the Scott presenter discrepancy. No change to
 strict text acceptance, reviewed marks, reader coverage or editorial output.
+
+## Native optional rule detail
+
+The four-case replay also regenerates the actor-free projection in memory
+and compares it byte for byte with frontend/lib/ruleBridges.mjs. Each
+question has a separate ordered path. The original amendment needs the
+reported version, floor proposal, recorded question and Clerk header.
+The resolution needs its own Record and Clerk outcome and the Digest
+linking the two actions. The three successful paths also require the
+adopted rule. The failed path ends with the Digest. Hashes cover selected
+extracts only. Floor links use PDF page numbers for the House-only issue.
+
+The native selector uses bundled pins by default. An explicitly supplied
+rule_bridge or third argument must match the entire pin. A mismatch,
+missing packet, stale profile or inconsistent original action suppresses
+only this supplemental section. No generic procedural inference or
+replacement of existing copy. The component uses fixed descriptions and
+pinned URLs. Rendering remains conditional on a compatible native row.
+
+    sh checkpoints/rule-questions/replay.sh four
+    cd frontend
+    node --test tests/rule-bridge.test.mjs tests/source-stage.test.mjs tests/amendment-stage.test.mjs tests/verified-role.test.mjs
+    export CHROMIUM_PATH=/usr/bin/chromium
+    node tests/role-phone.cjs
+    sh ../checkpoints/role-card/journey.sh
+
+The browser uses synthetic mark-free responses and intercepted destinations.
+It cannot measure actual reader coverage or official endpoint availability.

@@ -1,7 +1,7 @@
 // Only run against the isolated Next copy made by the role-card replay.
 import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
-import { row, amendment, accountRow } from "./role-fixtures.mjs";
+import { row, amendment, accountRow, ruleRow } from "./role-fixtures.mjs";
 
 const origin = "http://127.0.0.1:3197";
 const api = "http://127.0.0.1:3198";
@@ -12,6 +12,7 @@ const targets = [
   "https://www.govinfo.gov/bulkdata/BILLSTATUS/118/hr/BILLSTATUS-118hr4665.xml",
   "https://www.govinfo.gov/content/pkg/CREC-2023-09-28/html/CREC-2023-09-28-pt2-PgH4826.htm",
 ];
+const ruleTarget = "https://clerk.house.gov/Votes/2025189";
 const recordTargets = [
   "https://www.govinfo.gov/content/pkg/CREC-2025-09-03/html/CREC-2025-09-03-pt1-PgH3821.htm",
   "https://www.govinfo.gov/content/pkg/CREC-2025-09-03/html/CREC-2025-09-03-pt1-PgH3796.htm",
@@ -32,7 +33,7 @@ page.on("pageerror", (error) => errors.push(error.message));
 await context.route("**/*", async (route) => {
   const url = new URL(route.request().url());
   if (url.origin === origin) return route.continue();
-  if (targets.includes(url.href) || recordTargets.includes(url.href)) {
+  if (url.href === ruleTarget || targets.includes(url.href) || recordTargets.includes(url.href)) {
     visits.push(url.href);
     return route.fulfill({ contentType: "text/html", body: "<p>Intercepted official link</p>" });
   }
@@ -50,7 +51,10 @@ await context.route("**/*", async (route) => {
       }
       if (resource === "positions" && domains.includes(domain) && suffix === "evidence") {
         if (base.scope === "119") {
-          return reply({ ...base, domain, evidence: [231, 232, 250, 251].map(amendment) });
+          return reply({ ...base, domain, evidence: [
+            ...[231, 232, 250, 251].map(amendment), ruleRow(188),
+            { ...ruleRow(123), rule_bridge: null },
+          ] });
         }
         const late = profile === first && domain === domains[1];
         const evidence = [
@@ -189,6 +193,26 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
   await expect(line).toHaveCount(0);
   console.log("360px amendment switches, separate dates, held text and intercepted Record links passed");
+  await toggle(card(188));
+  const bridge = card(188).locator("[data-rule-bridge]");
+  await expect(bridge).toContainText("agreed to the amendment on Jul 2, 2025");
+  await expect(bridge).toContainText("Rule adopted, Roll 189 · Jul 3, 2025");
+  await expect(bridge).toContainText("The House decided that question separately");
+  await expect(card(188)).toContainText("Original explanation of the amendment.");
+  await expect(card(188).locator(".vote-pill, [data-verified-role]")).toHaveCount(0);
+  const companion = bridge.getByRole("link", { name: /Rule adopted/ });
+  await expect(companion).toHaveAttribute("href", ruleTarget);
+  const [popup] = await Promise.all([page.waitForEvent("popup"), companion.tap()]);
+  await expect(popup).toHaveURL(ruleTarget);
+  await expect(popup.locator("p")).toHaveText("Intercepted official link");
+  await popup.close();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+  await toggle(page.locator('article[data-canonical-action-id="house:119:2:123"]'));
+  await expect(page.locator("[data-rule-bridge]")).toHaveCount(0);
+  await expect(page.locator('article[data-canonical-action-id="house:119:2:123"]'))
+    .toContainText("Original explanation of the amendment.");
+  assert.deepEqual(visits, [...targets, ...recordTargets, ruleTarget]);
+  console.log("360px separate amendment and overnight rule outcome, intercepted companion and fallback passed");
   assert.deepEqual(errors, []);
   console.log("360px route, receipt isolation, two intercepted popups, profile switch and late response passed");
 } catch (error) {

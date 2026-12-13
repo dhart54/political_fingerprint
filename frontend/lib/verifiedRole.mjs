@@ -16,7 +16,8 @@ function matchesFloor(row, proof) {
     && row.question === proof.question
     && (row.vote_context?.question == null || row.vote_context.question === proof.question)
     && [row.vote_type, row.vote_context?.vote_type].every((type) =>
-      type == null || String(type).toLowerCase() === "amendment")
+      type == null || String(type).toLowerCase() === "amendment"
+      || (proof.stage === "rule-amendment" && String(type).toLowerCase() === "rule"))
     && row.amendment_reference == null
     && (row.evidence_type == null || row.evidence_type === "roll_call_vote")
     && (row.document_id == null || row.document_id === proof.key)

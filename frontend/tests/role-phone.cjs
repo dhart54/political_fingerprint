@@ -22,10 +22,23 @@ require.extensions[".js"] = (module, file) => {
 const Receipt = require("../components/ActionReceipt.js").default;
 const Line = require("../components/VerifiedRoleLine.js").default;
 const evidence = require("../lib/roleEvidence.mjs").default;
-const { context, row, introduction, amendment } = require("./role-fixtures.mjs");
+const { context, row, introduction, amendment, ruleRow } = require("./role-fixtures.mjs");
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
 const props = { receiptContext: context, row, expanded: true };
 const card = render(Receipt, props);
+for (const roll of [293, 188, 40, 123]) {
+  const fixture = ruleRow(roll);
+  const show = (row) => render(Receipt, { expanded: true, row,
+    receiptContext: { ...context, scope: "all" } });
+  const bound = show(fixture);
+  const original = show({ ...fixture, rule_bridge: null });
+  assert.match(bound, /data-rule-bridge/);
+  assert.match(bound, /Original explanation of the amendment/);
+  assert.doesNotMatch(bound, /vote-pill|data-verified-role|data-amendment-stage/);
+  assert.equal(bound.replace(/<section data-rule-bridge=.*?<\/section>/s, ""), original);
+  assert.equal(show({ ...fixture, rule_bridge: { effect: "passage" } }), original);
+  assert.ok(bound.includes(roll === 123 ? "Rule rejected" : "Rule adopted"));
+}
 // An exact role can survive without any member vote.
 assert.match(card, /Individual vote not shown/);
 assert.doesNotMatch(card, /vote-pill|How .*? voted|, Recorded"/);

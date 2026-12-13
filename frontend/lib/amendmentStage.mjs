@@ -1,4 +1,5 @@
 import accountOffers from "./accountOffers.mjs";
+import bridges from "./ruleBridges.mjs";
 import stages from "./amendmentStages.mjs";
 import { canonicalActionId } from "./frontendPassA.mjs";
 import { floorConflict } from "./verifiedRole.mjs";
@@ -22,6 +23,9 @@ const record = gov + "CREC-";
 const status = "https://www.govinfo.gov/bulkdata/BILLSTATUS/";
 const formats = new Map([
   ["reported", /^https:\/\/www\.govinfo\.gov\/content\/pkg\/BILLS-\d+hr\d+rh\//],
+  ["reported-rule", /^https:\/\/www\.govinfo\.gov\/content\/pkg\/BILLS-\d+hres\d+rh\//],
+  ["adopted-rule", /^https:\/\/www\.govinfo\.gov\/content\/pkg\/BILLS-\d+hres\d+eh\//],
+  ["rule-digest", record],
   ["offered", record], ["modification", record], ["modified", record],
   ["recorded", record], ["clerk", "https://clerk.house.gov/Votes/"],
   ["senate-referral", status], ["senate-passage", status], ["enactment", gov + "PLAW-"],
@@ -58,9 +62,45 @@ function matchesField(pin, packet, key, claim) {
     && matchesStagePath(claim, fieldPath(field), fieldPath(packet[key]));
 }
 
+// The amendment and resolution have different action IDs. Validate each ordered
+// path on its own, then the exact pair. Adjacency is never a join criterion.
+function ruleDetail(context, row, pin, packet) {
+  if (floorConflict(context, row, pin) || !sameEvidence(pin, packet)) return null;
+  const amendment = pin.amendment.at(-1);
+  const resolution = pin.resolution[1];
+  const adopted = resolution.result === "Passed";
+  if (amendment.action !== pin.action || resolution.action === pin.action
+      || !matchesStagePath("clerk", pin.amendment, packet.amendment)
+      || !matchesStagePath(adopted ? "adopted-rule" : "rule-digest", pin.resolution, packet.resolution)) {
+    return null;
+  }
+  // A supplied overlay cannot silently borrow the bundled path after a failed
+  // lookup. Only the extra detail is withheld. Leave the original copy alone.
+  const sources = new Set([...pin.amendment, ...pin.resolution].map(step => step.source));
+  for (const item of [row, row.raw_evidence, row.governed_receipt_projection]) {
+    if (!item) continue;
+    if (Object.hasOwn(item, "rule_bridge") && !sameEvidence(pin, item.rule_bridge)) return null;
+    if (item.vote_sources != null && (!Array.isArray(item.vote_sources) || !item.vote_sources.length
+        || !item.vote_sources.every(source => pin.voteSources.includes(source?.url ?? source)))) return null;
+    for (const value of [item.vote_context?.final_result, item.final_result, item.vote_result]) {
+      if (value != null && String(value).toLowerCase().replaceAll("_", " ") !== amendment.result.toLowerCase()) {
+        return null;
+      }
+    }
+    for (const list of [item.action_meaning_sources, item.source_basis]) {
+      if (list != null && (!Array.isArray(list) || !list.length
+          || !list.every(source => sources.has(source?.url ?? source)))) return null;
+    }
+  }
+  return { rule: pin };
+}
+
 export function amendmentStage(context, row, available) {
-  if (!row || isProceduralContextRow(row)) return null;
+  if (!row) return null;
   const action = canonicalActionId(row);
+  const bridge = bridges.find(entry => entry.action === action);
+  if (bridge) return ruleDetail(context, row, bridge, arguments.length === 2 ? bridge : available);
+  if (isProceduralContextRow(row)) return null;
   const pin = stages.find((entry) => entry.action === action)
     || accountOffers.find((entry) => entry.action === action);
   if (!pin || floorConflict(context, row, pin)) return null;

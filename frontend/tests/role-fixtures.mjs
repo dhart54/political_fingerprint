@@ -23,3 +23,22 @@ export function accountRow(roll) {
   return { ...row, canonical_action_id: "house:118:1:" + roll, rollcall_number: roll,
     action_label: "Account fixture " + roll, source_url: "https://clerk.house.gov/Votes/2023" + roll };
 }
+
+// Mark-free question fixtures. No claim that a profile has a reviewed row.
+export function ruleRow(roll) {
+  const [congress, session, number, day] = {
+    293: [118, 1, 582, "2023-07-12"],
+    188: [119, 1, 566, "2025-07-02"],
+    40: [119, 2, 1014, "2026-01-22"],
+    123: [119, 2, 1175, "2026-04-17"],
+  }[roll];
+  return {
+    canonical_action_id: ["house", congress, session, roll].join(":"),
+    chamber: "house", congress, session, rollcall_number: roll, vote_date: day,
+    measure_reference: { congress, type: "hres", number }, vote_type: "rule",
+    question: "On Agreeing to the Amendment", action_label: "Rule fixture " + roll,
+    plain_english_summary: "Original explanation of the amendment.",
+    source_url: "https://clerk.house.gov/Votes/" + day.slice(0, 4) + roll,
+    final_result: roll === 123 ? "Failed" : "Agreed to",
+  };
+}

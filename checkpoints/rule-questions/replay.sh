@@ -11,5 +11,6 @@ python -B -m unittest test_triage
 python -B triage.py "$INDEX_DIR"
 if [ "${1:-}" = four ]; then
     python -B -m unittest test_four
+    python -B four.py "$INDEX_DIR" --check
     python -B four.py "$INDEX_DIR"
 fi
