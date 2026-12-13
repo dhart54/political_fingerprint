@@ -1,0 +1,215 @@
+UNRELEASED SOURCE CHECKPOINT. Not applied to this branch's app.
+Use exact verified analyst-initiative baseline through 8aa1f9f8b168b89cd62201fa106e49039a6a20a9. Source only; extracted official receipts and generated private pages are retained separately.
+Standalone member reader separates bill introduction, committee action, offering an amendment and casting a vote. Links point to exact action records, with no added credit from fallback or another member. Does not replace sealed preview or imply human acceptance.
+
+diff --git a/local-preview/coverage-analyst/led.py b/local-preview/coverage-analyst/led.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/led.py
+@@ -0,0 +1,105 @@
++"""Compile private, single-member initiative readers. No remote reads, ranking, or writes to source ledgers."""
++from supplement import run,enc,digest,require,parse,ET,NAMES,html,re,Path
++from initiative import CASES,role
++import argparse
++ROOT=Path(__file__).resolve().parent
++HEAD={'F000477':'c33a81d13985628c77d2dd6dbf2eb125f0ca7e99ebfc2fdc51da7b44b1c915c8','M001184':'55bdb51bd7c8ba45f2ec19afe78d5b8d21c2ffef4f43d969acc382ef63487b31'}
++def raw(name,pin):
++ path=ROOT/'raw'/name
++ require(not path.is_symlink() and digest(path.read_bytes())==pin,'source drift '+name)
++ return path.read_bytes()
++def norm(b):return ' '.join(html.unescape(b.decode()).split())
++def bill_url(v):return 'https://www.govinfo.gov/content/pkg/BILLS-'+v+'/html/BILLS-'+v+'.htm'
++def sponsor(b,m):
++ [s]=b.findall('sponsors/item')
++ lead=s.findtext('bioguideId')
++ cos={z.findtext('bioguideId') for z in b.findall('cosponsors/item')}
++ require(lead and lead not in cos,'role conflict')
++ return 'sponsor' if m==lead else 'cosponsor' if m in cos else 'unknown'
++def proposals(model):
++ result=[]
++ for x in model['roles']:
++  code=x['code'];num=code[5:];m=model['member']
++  b=ET.fromstring(raw('BILLSTATUS-'+code+'.xml',x['status_sha'])).find('bill')
++  require(x['member']==m=='F000477' and sponsor(b,m)==x['role']=='sponsor','not sponsor')
++  require([b.findtext(k) for k in ('congress','type','number','introducedDate','latestAction/text')]==['119','HR',num,x['day'],x['status']] and x['status']=='Referred to the House Committee on the Judiciary.' and not x['vote'],'stage mismatch')
++  t=norm(raw('BILLS-'+code+'ih.htm',x['text_sha']))
++  require('H.R. '+num+' Introduced in House (IH)' in t[:200] and x['text']==bill_url(code+'ih') and 'SEC. 2.' in t,'wrong print')
++  if num=='7733':
++   require('shall employ at least one' in t and 'not later than 14 days after imprisonment' in t,'wrong access provision')
++   title='OB-GYN care in federal prisons'
++   summary='Would require a full-time OB-GYN at each federal prison housing women, with an initial visit for each woman within 14 days of imprisonment.'
++  elif num=='6789':
++   require('an adequate number of opioid antagonist kits' in t and 'at each correctional facility' in t,'wrong provision')
++   title='Overdose reversal kits'
++   summary='Would require federal prisons to keep opioid overdose reversal kits available in places including housing units and visiting areas.'
++  else:raise ValueError('unapproved bill')
++  result.append((title,summary,x))
++ require({x[2]['code'] for x in result}=={'119hr7733','119hr6789'} and len(result)==2,'pair')
++ return result
++def docket(t):
++ [line]=re.findall(r'<li>Amendment #6 to HR 2640.*?\]',t,re.S)
++ require('Amendment #6 to HR 2640 ANS offered by Mr. Massie of KY - passed by voice vote [' in ' '.join(line.split()) and 'href="http://docs.house.gov/meetings/JU/JU00/20230419/115787/BILLS-118-HR2640-M001184-Amdt-6.pdf"' in line,'wrong committee action')
++ return ' '.join(line.split())
++def committee(model):
++ [x]=model['roles'];m=model['member']
++ require(x['member_id']==m=='M001184' and x['event']=='115787' and x['amendment']=='6' and x['outcome']=='adopted-by-voice' and x['recorded_vote'] is None,'voice vote is not a personal mark')
++ docket(raw('docket-pinned.html',x['docket_sha256']).decode())
++ raw(x['pdf_url'].split('/')[-1],x['pdf_sha256'])
++ # The image-only PDF was visually checked against the handwritten correction. Compare both subsequent prints independently.
++ clauses=[]
++ for v,num,h in [('118hr2640ih',703,'introduced_sha256'),('118hr2640rh',703,'reported_sha256'),('118hr2eh',802,'package_sha256')]:
++  body=norm(raw('BILLS-'+v+'.htm',x[h]))
++  section=body.split('SEC. '+str(num)+'. EMPLOYMENT ELIGIBILITY VERIFICATION SYSTEM.')[1].split('SEC. '+str(num+1)+'.')[0]
++  clauses.append(section.split('(9) Remedies.--')[1].split('No class action')[0])
++ require(clauses[0].replace('dismissed from a job but for','dismissed from a job or would have been hired for a job but for')==clauses[1]==clauses[2] and clauses[0]!=clauses[1],'remedy did not carry')
++ y=model['rows'][x['package_id']]
++ clerk=ET.fromstring(raw('roll209.xml',y['vote_sha']))
++ [mark]=[z.findtext('vote') for z in clerk.findall('vote-data/recorded-vote') if z.find('legislator').get('name-id')==m]
++ require(mark==y['mark']=='Nay' and y['member']==m and y['question']=='On Passage' and y['measure']=='118hr2' and y['text']==bill_url('118hr2eh'),'wrong passage')
++ return x,y
++def floor(row,m):
++ a=row['initiative']
++ require(row['member']==m and row['result']=='Failed' and row['kind']=='Amendment role check' and a['role']==role(m,'M001184','M001184',set()),'role not proven')
++ return a['role']=='offered-in-own-name'
++def link(url,label):
++ require(url.startswith(('https://www.govinfo.gov/','https://docs.house.gov/','https://clerk.house.gov/')),'not official')
++ return '<a target="_blank" rel="noopener noreferrer" href="'+html.escape(url,quote=True)+'">'+html.escape(label)+'</a>'
++def build(model):
++ m=model['member'];name=NAMES[m];f=m=='F000477'
++ require(model['publication'] is False and model['artifact']=='3475beba063f7f01eaf118c51a103d28c9dd70b48c07d905e0c071fa6c37b01c','not the reviewed snapshot')
++ own=[model['rows'][i] for i in CASES if floor(model['rows'][i],m)]
++ require(len(own)==(0 if f else 4),'unexpected role')
++ if f:
++  title='She introduced two bills on care in federal prisons.'
++  caution='Both went to the House Judiciary Committee. The evidence here shows proposals, not that prisons changed care.'
++  cards=''
++  for topic,summary,x in proposals(model):
++   cards+=f"""<article><small>Primary sponsor · {x['day']}</small><h2>{topic}</h2><p>{summary}</p><nav>{link(x['text'],'H.R. '+x['code'][5:]+' · §2')}{link(x['status_url'],'Sponsor & referral')}</nav></article>"""
++  x=model['rows']['2026243']
++  require(x['mark']=='Aye' and not floor(x,m),'vote cannot imply authorship')
++  cards+=f"""<section><h2>A vote, not her proposal</h2><p>Foushee voted Aye on a failed amendment to bar this bill’s funds for Israel. Massie offered it. This vote does not establish that she wrote or cosponsored it.</p><nav>{link(x['vote'],'Roll 243 · 2026')}{link(x['text'],'H4518 · No. 8')}{link(x['status_url'],'H.Amdt. 235 · sponsor')}</nav></section>"""
++ else:
++  x,y=committee(model)
++  title='He proposed a remedy for people denied jobs after a verification error.'
++  caution='The committee adopted his change by voice vote. No individual vote was recorded. His later Nay was on a larger bill, not on the amendment alone.'
++  cards=f"""<article><small>Offered in committee · April 2023</small><h2>What changed?</h2><p>H.R. 2640 covered people who lost a job. Massie’s amendment added people who would have been hired but for an employment verification error.</p><nav>{link(x['pdf_url'],'Amendment 6 · PDF')}{link(x['docket_url'],'Committee result · No. 6')}</nav>
++  <details><summary>Compare the two versions</summary><p>Look for “Remedies” in §703(9). The reported text adds the hiring language.</p><nav>{link(bill_url('118hr2640ih'),'Introduced · §703(9)')}{link(bill_url('118hr2640rh'),'Reported · §703(9)')}</nav></details></article>
++  <article><small>House passage · May 2023</small><h2>Why the Nay is different</h2><p>H.R. 2 included the same hiring language. Massie voted Nay on that whole package. The record does not tell us why.</p><nav>{link(y['text'],'H.R. 2 · §802(9)')}{link(y['vote'],'Roll 209 · Nay')}</nav></article>"""
++  cards+='<section><h2>Four other amendments he offered</h2><p>He sponsored and presented each one himself. All four failed. These are selected examples, not a count of all his work.</p>'
++  for x in own:
++   a=x['initiative'];heading={'2023615':'Merger analysis','2023616':'Impaired-driving provision','2026243':'Funding for Israel','2026244':'Funding for Jordan'}[x['roll']]
++   cards+=f"""<details><summary>{heading} · {x['day'][:4]}</summary><p>{html.escape(x['scope'])}</p><p>H.R. {x['measure'][5:]} · {a['printed']} · Clerk order {a['order']}</p><nav>{link(x['text'],x['locator']+' · offered text')}{link(x['status_url'],'H.Amdt. '+a['number']+' · sponsor')}{link(x['vote'],'Roll '+x['roll'][4:]+' · '+x['mark'])}</nav></details>"""
++  cards+='</section>'
++ return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{name} | What they led</title><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
++ <style>*{{box-sizing:border-box}}body{{margin:0;background:#f6f6ef;color:#1d302c;font:17px/1.5 system-ui}}main{{margin:auto;max-width:790px;padding:22px}}header{{border-top:5px solid #146358;padding-top:14px}}small{{font:700 13px system-ui;color:#32675a;letter-spacing:.04em}}h1,h2{{font:normal clamp(29px,5vw,43px)/1.12 Georgia,serif;margin:12px 0}}h2{{font-size:25px}}p{{margin:10px 0}}article,section{{background:white;padding:18px;margin:16px 0;border:1px solid #c9d4cf;border-radius:10px}}section{{background:#edf2ea}}nav{{display:flex;flex-wrap:wrap;gap:8px}}a,summary{{display:block;padding:11px 10px;min-height:44px;color:#084f40;font-weight:600;font-size:15px;cursor:pointer}}summary{{display:list-item}}a{{border:1px solid #99b6a9;border-radius:6px}}details{{border-top:1px solid #c6d3ce;margin-top:12px}}a:focus-visible,summary:focus-visible{{outline:3px solid #bc7116}}footer{{font-size:14px;color:#47635b}}@media(max-width:500px){{main{{padding:16px}}article,section{{padding:14px}}}}</style></head>
++ <body><main><header><small>POLITICAL FINGERPRINT / WHAT THEY LED</small><p><strong>{name}</strong></p><h1>{title}</h1><p>{caution}</p></header>{cards}
++ <footer>Selected examples through {model['cutoff']}. Sponsoring, presenting for someone else, cosponsoring and voting are different roles. These examples do not establish what else this member led. Private review. Official links require internet.</footer></main></body></html>"""
++def export(db,m,out):
++ model,h=run(Path(db),m,HEAD[m])
++ doc=build(model)
++ with Path(out).open('x',encoding='utf-8') as f:f.write(doc)
++ return digest(doc.encode())
++if __name__=='__main__':
++ p=argparse.ArgumentParser();p.add_argument('db');p.add_argument('member',choices=NAMES);p.add_argument('out')
++ a=p.parse_args();print(export(a.db,a.member,a.out))
+diff --git a/local-preview/coverage-analyst/test_led.py b/local-preview/coverage-analyst/test_led.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/test_led.py
+@@ -0,0 +1,54 @@
++from led import *
++from test_initiative import prior,command,PIN4
++from initiative import role
++import copy,subprocess,tempfile,unittest,sys
++def stage(db,m,dest):
++ head,_=prior(db,m)
++ out=command(db,m,head,'--ingest',str(ROOT/(m+'.initiative.json')),'--expected',PIN4[m])
++ require(out['head']==HEAD[m],'not exact handoff')
++ h=subprocess.check_output([sys.executable,str(ROOT/'led.py'),str(db),m,str(dest)],text=True).strip()
++ model,_=run(db,m,HEAD[m])
++ require(build(model)==dest.read_text() and digest(dest.read_bytes())==h,'cold read drift')
++ return model
++class Led(unittest.TestCase):
++ def test_cold(self):
++  with tempfile.TemporaryDirectory() as t:
++   db=Path(t)/'history.db'
++   for m in NAMES:
++    dest=Path(t)/(m+'.html')
++    model=stage(db,m,dest);doc=dest.read_text();f=m=='F000477'
++    self.assertEqual(doc.count('<a '),7 if f else 18)
++    self.assertNotIn('<script',doc)
++    self.assertNotIn('M001184' if f else 'F000477',doc)
++    self.assertEqual(sum(x['state']!='unjoined' and x['state']!='hold' for x in model['rows'].values()),251)
++    with self.assertRaises(FileExistsError):export(db,m,dest)
++    alt=copy.deepcopy(model);alt['rows']['2026243']['initiative']['role']='offered-in-own-name' if f else 'vote-evidence-only'
++    with self.assertRaises(ValueError):build(alt)
++    alt=copy.deepcopy(model)
++    if f:
++     alt['roles'][0]['role']='cosponsor'
++     with self.assertRaises(ValueError):build(alt)
++     alt=copy.deepcopy(model);alt['roles'][0]['text_sha']=alt['roles'][1]['text_sha']
++    else:
++     alt['roles'][0]['recorded_vote']='Aye'
++     with self.assertRaises(ValueError):build(alt)
++     alt=copy.deepcopy(model);alt['rows']['2023209']['mark']='Aye'
++    with self.assertRaises(ValueError):build(alt)
++    print(m,digest(dest.read_bytes()))
++ def test_roles(self):
++  for code in ('119hr7733','119hr6789'):
++   b=ET.parse(ROOT/'raw'/('BILLSTATUS-'+code+'.xml')).find('bill')
++   self.assertEqual(sponsor(b,'F000477'),'sponsor')
++   cid=b.findtext('cosponsors/item/bioguideId')
++   self.assertTrue(cid);self.assertEqual(sponsor(b,cid),'cosponsor')
++   b.find('sponsors/item/bioguideId').text=cid
++   with self.assertRaises(ValueError):sponsor(b,cid)
++  self.assertNotEqual(role('a','a','b',set(),True),'offered-in-own-name')
++ def test_docket(self):
++  source=(ROOT/'raw/docket-pinned.html').read_text()
++  self.assertIn('Amendment #3 to HR 2640 ANS offered by Mr. Massie of KY - failed 18-18',source)
++  self.assertIn('Amendment #8 to HR 2640 ANS offered by Mr. Massie - withdrawn',source)
++  docket(source)
++  for k,v in [('#6 to HR 2640','#3 to HR 2640'),('Amdt-6.pdf','Amdt-8.pdf'),('passed by voice vote','failed 18-18'),('Mr. Massie of KY','a different member')]:
++   with self.assertRaises(ValueError):docket(source.replace(k,v))
++if __name__=='__main__':unittest.main()
+diff --git a/local-preview/coverage-analyst/browser_led.py b/local-preview/coverage-analyst/browser_led.py
+new file mode 100644
+--- /dev/null
++++ b/local-preview/coverage-analyst/browser_led.py
+@@ -0,0 +1,37 @@
++"""Offline controls and exact destinations. Does not recruit or simulate human readers."""
++from test_led import *
++from playwright.sync_api import sync_playwright
++import os
++with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
++ db=Path(td)/'read.db'
++ browser=pw.chromium.launch(executable_path=os.environ.get('CHROME','/tmp/chromium'),args=['--no-sandbox'])
++ for m in NAMES:
++  path=Path(td)/(m+'.html');model=stage(db,m,path);f=m=='F000477'
++  urls=[]
++  if f:
++   for x in model['roles']:urls.extend([x['text'],x['status_url']])
++   x=model['rows']['2026243'];urls.extend([x['vote'],x['text'],x['status_url']])
++  else:
++   x=model['roles'][0];y=model['rows']['2023209']
++   urls.extend([x['pdf_url'],x['docket_url'],bill_url('118hr2640ih'),bill_url('118hr2640rh'),y['text'],y['vote']])
++   for i in CASES:
++    x=model['rows'][i];urls.extend([x['text'],x['status_url'],x['vote']])
++  for w in [390,1440]:
++   ctx=browser.new_context(viewport={'width':w,'height':844})
++   hits=[];errors=[];ctx.route('https://**',lambda route:route.abort())
++   ctx.on('request',lambda r:hits.append(r.url) if r.url.startswith('https:') else None)
++   page=ctx.new_page();page.on('pageerror',lambda err:errors.append(str(err)));page.set_default_timeout(4000)
++   page.goto(path.as_uri());assert not hits
++   assert NAMES[m] in page.locator('header').inner_text()
++   assert ('proposals, not' if f else 'No individual vote') in page.locator('header').inner_text()
++   assert page.locator('a').first.bounding_box()['y']+page.locator('a').first.bounding_box()['height']<=844
++   assert len(page.locator('summary').all())==(0 if f else 5)
++   for s in page.locator('summary').all():s.click()
++   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
++   assert len(page.locator('a').all())==len(urls)
++   for a,u in zip(page.locator('a').all(),urls):
++    assert a.get_attribute('href')==u and a.bounding_box()['height']>=44
++    with ctx.expect_event('request',predicate=lambda r:r.url==u):a.click(no_wait_after=True)
++   assert hits==urls and not errors
++   print(m,w,len(hits),digest(path.read_bytes()));ctx.close()
++ browser.close()
