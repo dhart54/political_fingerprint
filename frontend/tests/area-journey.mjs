@@ -130,6 +130,27 @@ async function run(start, other, width, synthetic = false) {
         await page.goto(url.href);
         await expect(card.locator(":scope > button")).toBeInViewport();
         await check();
+        const details = card.locator("[data-passage]");
+        if (textOK && outcomeOK) {
+          await expect(details).toHaveAttribute("data-passage", c.action.canonical_action_id);
+          const toggle = details.locator("summary");
+          const quote = details.locator("blockquote");
+          await expect(quote).toBeHidden();
+          await toggle.tap();
+          await expect(quote).toBeInViewport();
+          await expect(quote).toContainText({
+            83: "$50,000 or more", 151: "substances causing overdose",
+            33: "Unless specifically exempted", 23: "shall issue a detainer",
+          }[c.roll]);
+          await expect.poll(async () => {
+            const box = await quote.boundingBox();
+            return box.y >= 0 && box.y < 500 && box.x >= 0 && box.x + box.width <= width;
+          }).toBe(true);
+          await toggle.tap();
+          await expect(quote).toBeHidden();
+        } else {
+          await expect(details).toHaveCount(0);
+        }
         if (p === start) for (const target of [c.text, c.clerk]) {
           const anchor = card.locator('a[href="' + target + '"]');
           const [popup] = await Promise.all([page.waitForEvent("popup"), anchor.tap()]);
@@ -153,6 +174,6 @@ try {
   }));
   for (const [i, width] of [320, 360].entries()) {
     await run(people[i], people[1 - i], width);
-    await run(anonymous[i], anonymous[1 - i], width, true);
+    if (!process.env.MARK_FREE_ONLY) await run(anonymous[i], anonymous[1 - i], width, true);
   }
 } finally { await browser.close(); }

@@ -1,3 +1,6 @@
+import excerpts from "./passageExcerpts.mjs";
+import { isProceduralContextRow } from "./proceduralContext.mjs";
+
 // Exact S. 5 question and stage controls in checkpoints/area-audit/passage.py.
 // No date-based version inference or inference about a member.
 const action = "house:119:1:23";
@@ -80,4 +83,42 @@ export function passageVoteSources(row, sources) {
   if (![row, row.raw_evidence, row.governed_receipt_projection].every(item =>
     consistent(item) && consistent(item?.vote_context))) return [];
   return sources.filter(source => allowed(source.url));
+}
+
+// Only attach a local excerpt to an existing exact official document.
+// Never interpret an incoming query or fragment as evidence of a landing.
+export function passageExcerpt(row, source, votes) {
+  const pin = excerpts.find(p => p.action === row?.canonical_action_id && p.source === source?.url);
+  if (!pin || source.readableUrl || !votes?.length) return null;
+  // A supplemental floor link added for a later citation isn't a producer text match.
+  const supplied = row.governed_receipt_projection?.action_meaning_sources || row.source_basis;
+  if (!Array.isArray(supplied)) return null;
+  const originals = supplied.filter(s => (s?.url || s?.source_url || s) === pin.source);
+  if (!originals.length || originals.some(s =>
+    [s.stage, s.version, s.bill_version].some(v => v != null && v !== pin.version)
+    || (s.canonical_action_id != null && s.canonical_action_id !== pin.action))) return null;
+  const html = "https://clerk.house.gov/Votes/2025" + pin.roll;
+  const xmlUrl = "https://clerk.house.gov/evs/2025/roll" + String(pin.roll).padStart(3, "0") + ".xml";
+  const allowed = url => url === html || url === xmlUrl;
+  if (!votes.every(v => allowed(v.url))) return null;
+  function matchesPin(item) {
+    const ref = item.measure_reference;
+    return item.canonical_action_id === pin.action && item.chamber === "house"
+      && item.congress === 119 && String(item.session) === "1" && item.rollcall_number === pin.roll
+      && item.vote_date === pin.date && item.question === "On Passage"
+      && ref?.congress === 119 && String(ref.type) + ref.number === pin.measure
+      && (item.measure_id == null || item.measure_id === "119" + pin.measure)
+      && (item.bill_version == null || item.bill_version === pin.version)
+      && (item.source_url == null || allowed(item.source_url))
+      && item.amendment_id == null && item.amendment_reference == null
+      && (item.interpretation_status == null || item.interpretation_status === "interpreted")
+      && !isProceduralContextRow(item)
+      && [item.final_result, item.vote_result].every(v => v == null || /^passed$/i.test(v));
+  }
+  for (const item of [row, row.raw_evidence, row.governed_receipt_projection]) {
+    if (!item) continue;
+    const merged = { ...row, ...item };
+    if (!matchesPin(merged) || !matchesPin({ ...merged, ...item.vote_context })) return null;
+  }
+  return pin;
 }

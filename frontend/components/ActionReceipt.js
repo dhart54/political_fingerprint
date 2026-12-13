@@ -1,3 +1,4 @@
+import { passageExcerpt } from "../lib/passageSources.mjs";
 import { useId } from "react";
 import { buildReceiptLink } from "../lib/receiptLink.mjs";
 import {
@@ -127,7 +128,9 @@ function ExpandedReceipt({ position, receiptContext, receiptLink, contactContext
   const limitations = receipt.limitations.length
     ? receipt.limitations
     : publicLimitations([limitedContext(row)]);
-  const sources = [...receipt.voteSources, ...receipt.actionSources];
+  const sources = [...receipt.voteSources, ...receipt.actionSources.map(source => ({
+    ...source, excerpt: passageExcerpt(row, source, receipt.voteSources),
+  }))];
   const about = receipt.exactActionMeaning
     || receipt.proposedChange
     || receipt.policyQuestion;
@@ -241,8 +244,27 @@ function SourcesSection({ sources }) {
                 className="h-5 w-5 shrink-0"
                 kind={source.label === "Official vote" ? "vote-source" : "document-source"}
               />
-              <span>{source.label}</span>
+              <span>{source.label}{source.excerpt && " · Full document"}</span>
             </a>
+            {source.excerpt && (
+              <details
+                className="mt-1 scroll-mt-12 text-sm leading-5"
+                data-passage={source.excerpt.action}
+                onToggle={event => {
+                  const panel = event.currentTarget;
+                  if (panel.open) panel.scrollIntoView({ block: "start" });
+                }}
+              >
+                <summary className="cursor-pointer py-2 font-medium">
+                  Read excerpt · {source.excerpt.section}
+                </summary>
+                <blockquote className="space-y-2 border-l-2 border-stone-300 pl-2">
+                  {source.excerpt.paragraphs.map((text, i) => (
+                    <p key={i} className="whitespace-pre-line">{text}</p>
+                  ))}
+                </blockquote>
+              </details>
+            )}
             {source.readableUrl ? (
               <a className="source-link mt-1 block text-sm" href={source.url} rel="noreferrer" target="_blank">
                 Original vote source (XML)

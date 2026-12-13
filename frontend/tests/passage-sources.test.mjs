@@ -82,3 +82,37 @@ test("Clerk passage links remain independent of text and cannot cross questions"
     }
   }
 });
+
+test("local references bind a verified passage independently of URL fragments", async () => {
+  const { passageExcerpt } = await import("../lib/passageSources.mjs");
+  const snippets = ["$50,000 or more", "substances causing overdose", "Unless specifically exempted", "shall issue a detainer"];
+  for (const [i, c] of controls.entries()) {
+    const item = fixture(c);
+    const { actionSources, voteSources } = buildPublicReceipt(item);
+    const get = (patch, url = c.text) => passageExcerpt({ ...item, ...patch }, { url }, voteSources);
+    const bound = passageExcerpt(item, actionSources[0], voteSources);
+    assert.ok(bound.paragraphs.join(" ").includes(snippets[i]));
+    assert.equal(bound.source, c.text);
+    assert.ok(Object.isFrozen(bound.paragraphs));
+    assert.equal(passageExcerpt(item, actionSources[0], []), null);
+    for (const url of [c.text + "#sec2", c.text + "?section=2", c.text + "#:~:text=Act",
+      c.text.replaceAll("eh", "rh").replaceAll("5es", "5enr"), controls[(i + 1) % 4].text]) {
+      assert.equal(get({}, url), null);
+    }
+    for (const patch of [{ interpretation_status: "insufficient_evidence" },
+      { raw_evidence: { interpretation_status: "ambiguous" } }, { vote_context: { rollcall_number: 80 } },
+      { governed_receipt_control: { status: "noncounting_control" } },
+      { source_basis: [{ url: c.text, stage: "ENR" }] }, { source_basis: [] },
+      { bill_version: "ENR" }, { measure_reference: controls[(i + 1) % 4].action.measure_reference }]) {
+      assert.equal(get(patch), null);
+    }
+  }
+  const pdf = url => passageExcerpt({ ...row, source_basis: [url] }, { url }, [{ url: row.source_url }]);
+  assert.equal(passageExcerpt({ ...row, source_basis: [enr] }, { url: floor }, [{ url: row.source_url }]), null);
+  assert.equal(pdf(floor + "#page=1"), null);
+  assert.equal(pdf(floor + "#page=3"), null);
+  assert.equal(pdf(floor + "?page=2"), null);
+  assert.equal(pdf(enr), null);
+  assert.equal(pdf(later), null);
+  assert.deepEqual(pdf(floor).paragraphs, [base.floor.page2.join("\n"), base.floor.page3.join("\n")]);
+});

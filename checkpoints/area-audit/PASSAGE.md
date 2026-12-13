@@ -21,3 +21,18 @@ All three recorded questions follow engrossment and third reading. Retain the ex
 * **Health, June 4, 2025, Roll 151.** Reuse the checked H. Res. 458, Print 119-4 p. 3, Part A amendment scope and EH §103(a)(1)(B) comparison. H2457 independently records the amended return, collective agreement, engrossment and passage. The replacement is in §392A(a)(2)(D) of the Public Health Service Act.
 
 Only line wrapping, paired quotation glyphs, heading case and em dash typography are reconciled in the two new comparisons. The Clerk headers are independent of the Record extracts. The native vote-link check is scoped to these three canonical IDs. It filters mismatched destinations without adding links or revising summaries. The mismatched Roll 80 input is a synthetic regression case. No occurrence in live data is asserted.
+
+## Local passage references
+
+Run `python -B locators.py` here to verify the generated excerpts against both audits. Use `--write` only to regenerate them. From frontend run `node --test tests/passage-sources.test.mjs` and `node tests/role-phone.cjs`. From the repository root run `MARK_FREE_ONLY=1 sh checkpoints/role-card/journey.sh areas` with installed dependencies and Chromium (set CHROMIUM_PATH for a system installation).
+
+| House roll | Pinned document | Local reference |
+| --- | --- | --- |
+| 83 | H.R. 1048 EH | §2(a), proposed §117(a)(1) including both branches |
+| 151 | H.R. 2483 EH | §103(a)(1)(B), change to §392A(a)(2)(D) |
+| 33 | H.R. 27 EH | §2, proposed Schedule I (e)(1) |
+| 23 | S. 5 ES | §2, conditions and detainer in separate extracts. House PDF pages 2 lines 13–21 and 3 lines 6–11 when that exact document is supplied. |
+
+Read excerpt expands locally. The HTML extracts preserve the evidence files' joined lines and quotation marks. The PDF extracts retain printed line numbers. A document supplied only as later context cannot activate the excerpt. The external full-document anchors are unchanged. No section identifier, text fragment, page hash or search query is generated or trusted as an anchor.
+
+The isolated browser replay checks actual quote content and viewport position after reopening each synthetic receipt at 320 and 360 px. The PDF variant is checked separately in static component rendering. External Clerk and GovInfo clicks in the journey use intercepted destinations. Live Chromium attempts for the four GovInfo bill HTML documents failed at tunnel connection, before document load. No external section or PDF landing was verified. Do not infer live navigation, member coverage or reader comprehension from this replay.

@@ -176,7 +176,7 @@ async function check() {
       const markup = render(Receipt, { ...props, receiptContext: { ...context, scope: "119" },
         row: { ...s5, source_basis: [later], ...patch } });
       await page.setContent('<meta name="viewport" content="width=device-width"><style>'+css.css+'</style>'+markup);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width);
       return page.locator('a[target="_blank"]').evaluateAll(nodes => nodes.map(n => n.href));
     };
     assert.deepEqual(await show({}), [s5.source_url, floor, later]);
@@ -189,6 +189,28 @@ async function check() {
     assert.deepEqual(await show(education), [education.source_url, controls[0].text]);
     assert.deepEqual(await show({ ...education, source_url: adjacent }), [controls[0].text]);
     assert.equal(await page.getByText(education.plain_english_summary, { exact: true }).isVisible(), true);
+    const pinsBySource = require("../lib/passageExcerpts.mjs").default;
+    for (const width of [320, 360]) {
+      await page.setViewportSize({ width, height: 680 });
+      for (const pin of pinsBySource) {
+        const c = controls.find(item => item.roll === pin.roll);
+        const patch = { ...project(owner, c, pins(owner, c)), source_basis: [pin.source] };
+        assert.deepEqual(await show(patch), [c.clerk, pin.source]);
+        const details = page.locator("[data-passage]");
+        assert.equal(await details.count(), 1);
+        assert.equal(await details.locator("blockquote").isVisible(), false);
+        await details.locator("summary").click();
+        const quote = details.locator("blockquote");
+        assert.equal(await quote.isVisible(), true);
+        assert.deepEqual(await quote.locator("p").allTextContents(), pin.paragraphs);
+        const box = await quote.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        assert.deepEqual(await show({ ...patch, interpretation_status: "ambiguous" }), [c.clerk, pin.source]);
+        assert.equal(await details.count(), 0);
+      }
+    }
+    console.log("320px and 360px static excerpt content and horizontal fit passed");
     console.log("320px Education passage rejected the adjacent amendment link");
     console.log("320px Roll 23 source stages and withheld links passed");
     console.log("320px expanded receipt and two separate IH line fixtures passed");
