@@ -53,9 +53,42 @@ function RuleDetail({ rule }) {
   );
 }
 
+function PackageDetail({ group, later }) {
+  return (
+    <section data-en-bloc={group.action} className="mt-3 min-w-0 text-sm leading-6 text-stone-700">
+      <h4 className="font-semibold">One vote on {group.componentNumbers.length} amendments</h4>
+      <p>
+        On {date.format(new Date(group.recorded))}, the Committee of the Whole agreed to{" "}
+        <a className="source-link" href={group.decision} target="_blank" rel="noreferrer">
+          package {group.package}
+        </a> as a group. This roll gives no separate result for any amendment.
+      </p>
+      <details>
+        <summary className="cursor-pointer py-2">Which amendments were included?</summary>
+        <p>
+          <a className="source-link" href={group.designation} target="_blank" rel="noreferrer">
+            Offered {date.format(new Date(group.offered))}
+          </a>{" · "}
+          <a className="source-link" href={group.report} target="_blank" rel="noreferrer">
+            House Report {group.reportLabel}
+          </a>
+        </p>
+        <p data-component-numbers="">{group.componentNumbers.join(", ")}</p>
+      </details>
+      {later && <p data-en-gros="">
+        On {date.format(new Date(later.date))}, the House{" "}
+        <a className="source-link" href={later.source} target="_blank" rel="noreferrer">
+          accepted the reported amendments together
+        </a>. That step alone did not make them law.
+      </p>}
+    </section>
+  );
+}
+
 export default function AmendmentStageDetail({ context, row }) {
   const stage = amendmentStage(context, row);
   if (!stage) return null;
+  if (stage.enBloc) return <PackageDetail key={stage.enBloc.action} group={stage.enBloc} later={stage.later} />;
   if (stage.rule) return <RuleDetail rule={stage.rule} />;
   const { printed, report, part, recorded, offer, decision } = stage;
   return (

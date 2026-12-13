@@ -1,3 +1,4 @@
+import packages from "./enBloc.mjs";
 import accountOffers from "./accountOffers.mjs";
 import bridges from "./ruleBridges.mjs";
 import stages from "./amendmentStages.mjs";
@@ -95,9 +96,43 @@ function ruleDetail(context, row, pin, packet) {
   return { rule: pin };
 }
 
+// Only the complete package owns a decision. A separate House proceeding
+// cannot fill a missing committee step or inherit the committee source.
+function packageDetail(context, row, pin, packet) {
+  if (floorConflict(context, row, pin)) return null;
+  const { later, ...decision } = pin;
+  let showLater = true;
+  function matchesPackage(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const { later: supplied, ...core } = value;
+    if (!sameEvidence(later, supplied)) showLater = false;
+    return sameEvidence(decision, core);
+  }
+  if (!matchesPackage(packet)) return null;
+  const sources = new Set([pin.designation, pin.record, pin.report, pin.rule, pin.decision]);
+  for (const item of [row, row.raw_evidence, row.governed_receipt_projection]) {
+    if (!item) continue;
+    if (Object.hasOwn(item, "en_bloc") && !matchesPackage(item.en_bloc)) return null;
+    if ([item.package_number, item.vote_context?.package_number].some(
+      number => number != null && number !== pin.package)) return null;
+    if (item.component_number != null || item.component_id != null || item.rule_bridge != null
+        || (item.component_numbers != null && !sameEvidence(pin.componentNumbers, item.component_numbers))) return null;
+    if ([item.vote_context?.final_result, item.final_result, item.vote_result].some(
+      value => value != null && String(value).toLowerCase().replaceAll("_", " ") !== "agreed to")) return null;
+    for (const [list, allowed] of [[item.vote_sources, new Set(pin.voteSources)],
+      [item.action_meaning_sources, sources], [item.source_basis, sources]]) {
+      if (list != null && (!Array.isArray(list) || !list.length
+          || !list.every(source => allowed.has(source?.url ?? source)))) return null;
+    }
+  }
+  return { enBloc: decision, later: showLater ? later : null };
+}
+
 export function amendmentStage(context, row, available) {
   if (!row) return null;
   const action = canonicalActionId(row);
+  const group = packages.find(entry => entry.action === action);
+  if (group) return packageDetail(context, row, group, arguments.length === 2 ? group : available);
   const bridge = bridges.find(entry => entry.action === action);
   if (bridge) return ruleDetail(context, row, bridge, arguments.length === 2 ? bridge : available);
   if (isProceduralContextRow(row)) return null;

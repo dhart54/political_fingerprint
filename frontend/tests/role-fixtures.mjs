@@ -42,3 +42,20 @@ export function ruleRow(roll) {
     final_result: roll === 123 ? "Failed" : "Agreed to",
   };
 }
+
+export function packageRow(roll) {
+  const [congress, number, day] = {
+    297: [118, 2670, "2023-07-13"],
+    361: [118, 3935, "2023-07-20"],
+    180: [119, 3944, "2025-06-25"],
+  }[roll];
+  return {
+    canonical_action_id: "house:" + congress + ":1:" + roll,
+    chamber: "house", congress, session: 1, rollcall_number: roll, vote_date: day,
+    measure_reference: { congress, type: "hr", number }, vote_type: "amendment",
+    question: "On Agreeing to the Amendment", action_label: "Package fixture " + roll,
+    plain_english_summary: "Original package explanation.",
+    source_url: "https://clerk.house.gov/Votes/" + day.slice(0, 4) + roll,
+    final_result: "Agreed to",
+  };
+}

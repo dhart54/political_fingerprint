@@ -22,10 +22,27 @@ require.extensions[".js"] = (module, file) => {
 const Receipt = require("../components/ActionReceipt.js").default;
 const Line = require("../components/VerifiedRoleLine.js").default;
 const evidence = require("../lib/roleEvidence.mjs").default;
-const { context, row, introduction, amendment, ruleRow } = require("./role-fixtures.mjs");
+const { context, row, introduction, amendment, ruleRow, packageRow } = require("./role-fixtures.mjs");
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
 const props = { receiptContext: context, row, expanded: true };
 const card = render(Receipt, props);
+for (const pin of require("../lib/enBloc.mjs").default) {
+  const fixture = packageRow(Number(pin.roll.slice(4)));
+  const show = (row) => render(Receipt, { expanded: true, row,
+    receiptContext: { ...context, scope: "all" } });
+  const bound = show(fixture);
+  const original = show({ ...fixture, en_bloc: null });
+  assert.equal(bound.replace(/<section data-en-bloc=.*?<\/section>/s, ""), original);
+  assert.equal(bound.match(/data-en-bloc=/g)?.length, 1);
+  assert.doesNotMatch(bound, /vote-pill|data-verified-role|blockquote|data-amendment-stage/);
+  assert.ok(bound.includes('data-component-numbers="">' + pin.componentNumbers.join(", ") + '</p>'));
+  for (const number of pin.textHolds) {
+    assert.equal(show({ ...fixture, en_bloc: { ...pin, component: { number, text: "unsupported" } } }), original);
+  }
+  const earlier = show({ ...fixture, en_bloc: { ...pin, later: null } });
+  assert.match(earlier, /data-en-bloc/);
+  assert.doesNotMatch(earlier, /data-en-gros/);
+}
 for (const roll of [293, 188, 40, 123]) {
   const fixture = ruleRow(roll);
   const show = (row) => render(Receipt, { expanded: true, row,

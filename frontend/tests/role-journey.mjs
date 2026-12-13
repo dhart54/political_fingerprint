@@ -1,7 +1,7 @@
 // Only run against the isolated Next copy made by the role-card replay.
 import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
-import { row, amendment, accountRow, ruleRow } from "./role-fixtures.mjs";
+import { row, amendment, accountRow, ruleRow, packageRow } from "./role-fixtures.mjs";
 
 const origin = "http://127.0.0.1:3197";
 const api = "http://127.0.0.1:3198";
@@ -62,6 +62,8 @@ await context.route("**/*", async (route) => {
           { ...row, canonical_action_id: "house:118:1:999", rollcall_number: 999,
             source_url: null, action_label: "Adjacent fixture" },
           ...[463, 464, 465].map(accountRow),
+          { ...packageRow(297), ...(profile === second ? { en_bloc: null } : {}) },
+          packageRow(361),
         ];
         if (late) { pending.resolve(); await release.promise; }
         await reply({ ...base, domain, evidence });
@@ -114,12 +116,37 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
   }
   console.log("Three FY 2024 proposal details and printed-page links passed");
+  const pack = roll => page.locator('article[data-canonical-action-id="house:118:1:' + roll + '"]');
+  const group = page.locator("[data-en-bloc]");
+  await toggle(pack(297));
+  await expect(group).toHaveCount(1);
+  await expect(group).toContainText("One vote on 55 amendments");
+  await expect(group).toContainText("Jul 13, 2023");
+  await group.locator("summary").tap();
+  await expect(group.getByRole("link", { name: "Offered Jul 12, 2023" })).toHaveAttribute("href",
+    "https://www.govinfo.gov/content/pkg/CREC-2023-07-12/pdf/CREC-2023-07-12-house.pdf#page=255");
+  await expect(group.locator("[data-component-numbers]")).toHaveText(
+    Array.from({ length: 55 }, (_, i) => i + 236).join(", "));
+  await expect(group.locator("[data-en-gros] a")).toHaveAttribute("href",
+    "https://www.govinfo.gov/content/pkg/CREC-2023-07-14/pdf/CREC-2023-07-14-pt1-PgH3581.pdf#page=19");
+  await expect(pack(297).locator("[data-verified-role], blockquote, .vote-pill")).toHaveCount(0);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+  await toggle(pack(361));
+  await expect(group).toHaveCount(1);
+  await expect(group).toContainText("One vote on 17 amendments");
+  await expect(group.locator("[data-component-numbers]")).toBeHidden();
+  await expect(group).not.toContainText("236");
   await toggle(adjacent);
+  await expect(group).toHaveCount(0);
   await expect(adjacent.locator(":scope > button")).toHaveAttribute("aria-expanded", "true");
   await expect(line).toHaveCount(0);
   await toggle(exact);
   await expect(line).toHaveCount(1);
+  await toggle(pack(297));
+  await group.locator("summary").tap();
+  await expect(group.locator("[data-component-numbers]")).toBeVisible();
   await button(/Browse vote record for Health/).tap();
+  await expect(group).toHaveCount(0);
   await pending.promise;
   await expect(line).toHaveCount(0);
   await button("Switch representative").tap();
@@ -133,7 +160,7 @@ try {
     new MutationObserver((changes) => {
       for (const change of changes) {
         for (const node of change.addedNodes) {
-          if (node.matches?.("[data-verified-role]") || node.querySelector?.("[data-verified-role]")
+          if (node.matches?.("[data-verified-role], [data-en-bloc]") || node.querySelector?.("[data-verified-role], [data-en-bloc]")
               || node.textContent?.includes("Delayed fixture")) window.roleLeaks.push("stale content");
         }
       }
@@ -157,6 +184,10 @@ try {
   assert.deepEqual(await page.evaluate(() => window.roleLeaks), []);
   const detail = page.locator("[data-amendment-stage]");
   await expect(detail).toHaveCount(0);
+  await toggle(pack(297));
+  await expect(pack(297)).toContainText("Original package explanation.");
+  await expect(group).toHaveCount(0);
+  console.log("360px en bloc references, receipt switch and second-profile withheld proof passed");
   await page.goto(origin+"/?representative="+second.id+"&issue="+domains[0]+"&scope=119");
   const card = (roll) => page.locator('article[data-canonical-action-id="house:119:1:' + roll + '"]');
   await expect(card(231)).toBeVisible();
