@@ -1,0 +1,19 @@
+{
+  "checkpoint": "b29b7d35eb7e0d8c3df3a3678ddbecd5db0c08ad",
+  "profiles": ["F000477", "M001184"],
+  "areas": ["Education", "Health", "Justice/Public Safety", "Immigration"],
+  "window": "Existing frozen 118th and 119th coverage only",
+  "population": "Use exact reviewed denominators only where public checkpoint metadata states profile, area, unit and scope. Otherwise leave null.",
+  "subset": "Within the four-area and follow-up source checkpoints use explicitly area-labelled public bill, resolution and roll references only. Require explicit profile binding before counting within a profile. Keep area-only references separate. Never parse snapshot rows or member choices.",
+  "units": "Deduplicate by area and Congress, chamber and roll or unique non-roll document stage. Do not sum overlapping rounds or count evidence links as actions.",
+  "fields": {
+    "inventory": "A frozen action or stage identifier is explicitly bound.",
+    "exact_source_stage": "An official document stage has an exact locator and verified passage or fingerprint.",
+    "change": "Exact operative proposal text supports a specific change at the selected stage.",
+    "outcome": "Exact procedural disposition bound to the question or document. Later stages stand separately.",
+    "initiative": "Exact profile ID and verified sponsor, cosponsor or floor presentation. Keep each role separate.",
+    "reader": "An exact field is demonstrated in the integrated reader for that profile and area. Unapplied patch or fixture is insufficient."
+  },
+  "missing": "Null means unestablished. Zero requires an enumerated closed denominator. Do not infer behavior or profile equivalence.",
+  "selection": "Choose the non-Education area with the fewest recoverable exact proposal and outcome pairs in the bounded public sample. Where coverage cannot be compared, prefer a specific known missing or ambiguous stage with a recoverable official document. Tie order Immigration, Justice/Public Safety, Health. Keep any new source separate from reviewed totals."
+}
