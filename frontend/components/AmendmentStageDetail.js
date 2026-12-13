@@ -135,13 +135,14 @@ export default function AmendmentStageDetail({ context, row }) {
   if (stage.rule) return <RuleDetail rule={stage.rule} />;
   const { printed, report, part, recorded, offer, decision } = stage;
   const change = offerChange(context, row);
+  const replacement = change?.operation === "replace";
   return (
     <section data-amendment-stage="" className="mt-3 min-w-0 text-sm leading-6 text-stone-700">
       <h4 className="font-semibold">
         Amendment No. {printed} · {report ? <>House Report {report}{part && `, Part ${part}`}</> :
           <a className="source-link" href={stage.printing} target="_blank" rel="noreferrer">Record preprint</a>}
       </h4>
-      <ChangeDetail change={change} />
+      {!replacement && <ChangeDetail change={change} />}
       {offer?.account && (
         <p>
           The amendment proposed reducing FY 2024 funding for{" "}
@@ -162,15 +163,28 @@ export default function AmendmentStageDetail({ context, row }) {
         <p>
           {decision.body === "House" ? "The House" : "The Committee of the Whole"} {decision.result} the amendment in a recorded vote on{" "}
           <time dateTime={recorded}>{date.format(new Date(recorded))}</time>.{" "}
+          {replacement && (
+            <span data-replacement-limit="" className="block">
+              This vote covered the whole replacement. It did not decide final passage, establish
+              what became law or show a member’s view on training alone.
+            </span>
+          )}
           <RecordLink field={decision} />
-          {decision.resultPage && <> · <a className="source-link" href={decision.resultSource}
+          {decision.resultPage && <>{replacement ? <br /> : " · "}<a className="source-link" href={decision.resultSource}
             target="_blank" rel="noreferrer">Result, {decision.resultPage}</a></>}
-          {change?.operation === "replace" && " Rejecting the whole replacement tells us neither how a member viewed training alone nor what became law."}
           {change?.operation === "exception" && " This vote left the proposed exception out of the bill."}
           {change?.operation === "insert" && " The vote on this addition cannot establish a member’s position on the whole bill."}
           {change && decision.result === "agreed to" && " This vote alone did not make the proposal law."}
         </p>
       )}
+      {replacement && <>
+        <p>
+          <a className="source-link" href={change.digestSource} target="_blank" rel="noreferrer">
+            Daily Digest · Roll 487
+          </a>
+        </p>
+        <ChangeDetail change={change} />
+      </>}
       {offer && (
         <details key={stage.report + "-" + printed} className="mt-1">
           <summary className="cursor-pointer font-medium">

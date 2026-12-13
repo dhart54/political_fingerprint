@@ -191,24 +191,44 @@ async function check() {
     assert.equal(await page.getByText(education.plain_english_summary, { exact: true }).isVisible(), true);
     const pinsBySource = require("../lib/passageExcerpts.mjs").default;
     for (const width of [320, 360]) {
-      await page.setViewportSize({ width, height: 680 });
+      const height = width === 320 ? 720 : 780;
+      await page.setViewportSize({ width, height });
       const { partRow } = require("./role-fixtures.mjs");
       const replacement = require("../lib/roll487Offer.mjs").replacement;
       const insertion = require("../lib/offerChanges.mjs").default.find(x => x.operation === "insert");
-      const substitute = { ...row, canonical_action_id: replacement.action, session: 2, rollcall_number: 487,
+      const substitute = { ...row, action_label: "Prove It Act of 2024", vote_type: "amendment",
+        canonical_action_id: replacement.action, session: 2, rollcall_number: 487,
         vote_date: "2024-12-05", measure_reference: { congress: 118, type: "hr", number: 7198 },
         source_url: "https://clerk.house.gov/Votes/2024487", final_result: "Failed" };
       for (const [fixture, pin, label, result] of [
         [substitute, replacement, "whole-bill replacement", "The House rejected the amendment"],
         [partRow(144), insertion, "Targeted addition", "Committee of the Whole agreed to the amendment"],
       ]) {
-        const display = patch => render(Receipt, { ...props, row: { ...fixture, ...patch } });
+        const display = patch => render(Receipt, { ...props, receiptContext: { ...context, issue: null },
+          row: { ...fixture, ...patch } });
         const markup = display({});
         await page.setContent('<meta name="viewport" content="width=device-width"><style>'+css.css+'</style>'+markup);
         const panel = page.locator("[data-amendment-stage]");
         assert.ok((await panel.innerText()).includes(result));
         assert.ok((await panel.innerText()).includes(label));
         assert.equal(await panel.locator("[data-offer-change] a").getAttribute("href"), pin.source);
+        if (pin === replacement) {
+          const limit = panel.locator("[data-replacement-limit]");
+          assert.match(await limit.innerText(), /whole replacement.*final passage.*became law.*training alone/);
+          const bounds = await limit.boundingBox();
+          assert.ok(bounds.height > 0 && bounds.y >= 0 && bounds.y + bounds.height <= height);
+          assert.equal(await page.evaluate(() => window.scrollY), 0);
+          for (const [label, href] of [["Official vote", fixture.source_url],
+            ["Congressional Record, H6397", pin.decision.source],
+            ["Result, H6398", pin.decision.resultSource], ["Daily Digest · Roll 487", pin.digestSource]]) {
+            const link = page.getByRole("link", {name:label, exact:true});
+            assert.equal(await link.getAttribute("href"), href);
+            const box = await link.boundingBox();
+            assert.ok(box.y >= 0 && box.y + box.height <= height && box.x >= 0 && box.x + box.width <= width, label);
+          }
+          console.log(width, height, "limit bottom", bounds.y + bounds.height);
+          assert.equal(display({offer_change:{...pin,digestSource:""}}), display({offer_change:null}));
+        }
         await panel.locator("summary").click();
         assert.equal(await panel.locator("blockquote").textContent(), pin.offer.text);
         assert.equal(await panel.locator("details a").first().getAttribute("href"), pin.offer.source);
