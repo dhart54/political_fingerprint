@@ -7,7 +7,8 @@ records, never from a title. Paths relative to the private manifest directory.
 Other lane cosponsoredLegislation. status accepts authenticated GovInfo
 BILLSTATUS only. Omit unavailable status files (use []). Raw member API JSON
 and plain XML, no ZIP, no network. Source rows are 1-based within each SHA.
-Scope is discovery by introduction, not historical membership or current status.
+Require request Bioguide and pagination.count (or independently pinned page
+total in manifest field total). Preserve raw bytes. Scope is discovery by introduction, not historical membership or current status.
 """
 import json, re, sys, unittest
 from collections import Counter, defaultdict
@@ -43,19 +44,60 @@ def day(s):
 
 
 def window(k,d):
-    return d is not None and (('2023-01-03'<=d<'2025-01-03') if k[:3]=='118'
+    return k[:3] in ('118','119') and d is not None and (('2023-01-03'<=d<'2025-01-03') if k[:3]=='118'
                               else ('2025-01-03'<=d<=END))
 
 
+def member(value):
+    for owner in (F,M):
+        if value in (owner,owner.lower()): return owner
+    raise ValueError('unrecognized owner')
+
+
+def natural(n):
+    need(re.fullmatch(r'0|[1-9][0-9]*',str(n)), 'noncanonical integer')
+    return int(n)
+
+
 def item(r):
-    k=ident(r['congress'],r.get('type',r.get('amendmentType')),r.get('number',r.get('amendmentNumber')))
-    am='amdt' in k
-    if r.get('url'):
-        parts=re.search(r'/(bill|amendment)/(\d+)/([a-z]+)/([0-9]+)(?:[/?#.]|$)',r['url'],re.I)
-        need(parts and ident(*parts.groups()[1:])==k and (parts[1].lower()=='amendment')==am,'index URL conflict')
+    # Do not use the amendment's parent bill or a title to repair a missing ID.
+    path=None
+    if 'url' in r:
+        path=re.fullmatch(r'https://api\.congress\.gov/v3/(bill|amendment)/([1-9][0-9]{0,2})/([a-z]+)/([1-9][0-9]*)(?:\?format=json)?',r['url'])
+        need(path,'official item URL')
+    congress=str(r.get('congress',''))
+    need(re.fullmatch('[1-9][0-9]{0,2}',congress),'Congress required')
+    kinds={str(r[f]).lower().replace('.','') for f in ('type','amendmentType','billType') if f in r}
+    numbers={str(r[f]) for f in ('number','amendmentNumber','billNumber') if f in r}
+    if path and path[1]=='amendment' and path[3]=='hamdt':
+        kinds.add(path[3])
+        numbers.add(path[4])
+    need(len(kinds)==len(numbers)==1,'missing or conflicting item fields')
+    kind,num=kinds.pop(),numbers.pop()
+    need(re.fullmatch('hr|s|[hs](?:conres|jres|res|amdt)',kind) and
+         re.fullmatch('[1-9][0-9]*',num),'item parts')
+    am=kind.endswith('amdt')
+    if path:
+        need(path.groups()==('amendment' if am else 'bill',congress,kind,num),'index URL conflict')
+    k=congress+kind+num
+    if congress in ('118','119'):
+        need(ident(congress,kind,num)==k,'target identity')
     d=r.get('submittedDate') if am else r.get('introducedDate')
     if am and not d: d=r.get('introducedDate')
     return k,day(d) if d else None,am
+
+
+def page_meta(doc,p,o,l):
+    ids=[]
+    for meta in (doc,doc.get('request',{})):
+        ids.extend(member(v) for f,v in meta.items() if f.lower() in ('bioguideid','memberid'))
+        if 'offset' in meta: need(natural(meta['offset'])==p['offset'],'offset')
+    need(ids and set(ids)=={o},'wrong or missing page owner')
+    totals={natural(d[k]) for d,k in ((doc.get('pagination',{}),'count'),(p,'total')) if k in d}
+    need(len(totals)==1,'missing or conflicting lane total')
+    total=totals.pop()
+    need(natural(p['offset'])+natural(p['rows'])<=total and len(doc[l])==p['rows'],'page range')
+    return total
 
 
 def evidence(raw,key):
@@ -101,16 +143,13 @@ def replay(path,pin):
         return load(f,p['sha256'])
     pages=defaultdict(list)
     for p in spec['pages']:
-        o,l=p['owner'],p['lane']
+        o,l=member(p['owner']),p['lane']
         need(o in (F,M) and l in (S,C),'lane')
         doc=json.loads(read(p))
         rows=doc[l]
         need(isinstance(rows,list) and len(rows)==p['rows'] and not ({S,C}-{l}) & doc.keys(),'page shape')
-        for meta in (doc,doc.get('request',{})):
-            for field in ('bioguideId','memberId'):
-                if field in meta: need(meta[field]==o,'wrong page owner')
-            if 'offset' in meta: need(int(meta['offset'])==p['offset'],'offset')
-        pages[o,l].append((p['offset'],p['sha256'],rows))
+        total=page_meta(doc,p,o,l)
+        pages[o,l].append((p['offset'],p['sha256'],rows,total))
     status={}
     for p in spec['status']:
         k=p['key']
@@ -122,11 +161,17 @@ def replay(path,pin):
         for lane in (S,C):
             offset=0
             need(pages[owner,lane],'missing lane')
-            for start,sha,batch in sorted(pages[owner,lane]):
-                need(start==offset,'page gap/overlap')
+            totals={v[3] for v in pages[owner,lane]}
+            need(len(totals)==1,'inconsistent lane counts')
+            for start,sha,batch,total in sorted(pages[owner,lane]):
+                need(start==offset and batch,'page gap/overlap')
                 rows.extend((lane,*item(r),sha,i) for i,r in enumerate(batch,1))
                 offset+=len(batch)
+            need(offset==total,'missing trailing page')
         result[owner]=audit(owner,rows,status)
+        result[owner]['page_inventory']=[
+            dict(lane=l,offset=start,sha256=sha,rows=len(batch),raw_total=total)
+            for l in (S,C) for start,sha,batch,total in sorted(pages[owner,l])]
     return result
 
 
@@ -139,8 +184,10 @@ def audit(owner,rows,status):
     for lane,k,d,am,sha,i in rows:
         need(lane in lanes,'role')
         counts[lane]+=1
+        if k[:3] not in ('118','119'):
+            counts[lane+('_other_amendment' if am else '_other_bill')]+=1
         if am or not window(k,d):
-            reason=('amendment_' if am else '')+('unknown_date' if not d else
+            reason=('amendment_' if am else '')+('outside_congress' if k[:3] not in ('118','119') else 'unknown_date' if not d else
                     'in_window' if window(k,d) else 'outside_window')
             counts[reason]+=1
             excluded.append([k,lane,d,reason,sha,i])
@@ -222,7 +269,7 @@ class Replay(unittest.TestCase):
             spec=dict(pages=[],status=[])
             for n in range(10):
                 owner,lane=[(F,S),(F,C),(M,S),(M,C)][n%4]
-                page=dict(request=dict(bioguideId=owner,offset=n//4))
+                page=dict(request=dict(bioguideId=owner.lower(),offset=n//4),pagination=dict(count=3 if owner==F else 2))
                 page[lane]=[dict(congress=119,type='HR',number=100+n,introducedDate='2025-02-01')]
                 data=json.dumps(page).encode()
                 f=path.parent/str(n)
@@ -237,11 +284,58 @@ class Replay(unittest.TestCase):
             self.assertEqual([r[o]['distinct_union'] for o in (F,M)],[6,4])
             self.assertFalse(r[F]['reference_counts_match'])
             self.assertRaises(ValueError,replay,path,'0'*64)
+            for n in (0,4,8):
+                meta=spec['pages'][n]
+                f=path.parent/meta['file']
+                page=json.loads(f.read_bytes())
+                page['pagination']['count']=4
+                data=json.dumps(page).encode()
+                f.write_bytes(data)
+                meta['sha256']=sha256(data).hexdigest()
+            with self.assertRaisesRegex(ValueError,'missing trailing page'): run()
             spec['pages'][0]['owner']=M
             self.assertRaises(ValueError,run)
             spec['pages'][0]['owner']=F
             spec['pages'][4]['offset']=0
             self.assertRaises(ValueError,run)
+
+    def test_raw(self):
+        url='https://api.congress.gov/v3/amendment/119/hamdt/13'
+        r=dict(url=url+'?format=json',congress=119,submittedDate=END)
+        self.assertEqual(item(r),('119hamdt13',END,True))
+        self.assertEqual(item(dict(r,url=url,amendmentType='HAMDT')),item(r))
+        for change in (dict(congress=118),dict(number=14),dict(amendmentNumber='013'),
+                       dict(type='HR'),dict(url=url+'#other'),dict(url=url.replace('/hamdt/','/samdt/')),
+                       dict(url=url.replace('api.congress.gov','api.congress.gov.example')),
+                       dict(url=url.replace('amendment','bill')),dict(url=url+'?url=x')):
+            self.assertRaises(ValueError,item,dict(r,**change))
+        old=dict(type='HR',number=13,congress=117,introducedDate='2021-01-03',
+                 url='https://api.congress.gov/v3/bill/117/hr/13?format=json')
+        self.assertRaises(ValueError,item,dict(old,number=14))
+        rows=[(S,*item(old),'s',1),(C,*item(old),'c',1),(S,*item(r),'s',2),
+              (S,*item(dict(r,submittedDate='2026-12-10')),'s',3)]
+        a=audit(M,rows,{})
+        self.assertEqual((a['raw_rows'],a['distinct_union']),(4,0))
+        for label in (S+'_other_bill',C+'_other_bill','amendment_in_window','amendment_outside_window'):
+            self.assertEqual(a['counts'][label],1)
+        self.assertEqual(a['excluded'][2],['119hamdt13',S,END,'amendment_in_window','s',2])
+
+    def test_bill_cutoff(self):
+        def row(n,d):
+            return (C,*item(dict(type='HR',number=n,congress=119,introducedDate=d)),'c',n)
+        result=audit(F,[row(1,END),row(2,'2026-12-10'),row(3,None)],{})
+        self.assertEqual(result['distinct_union'],1)
+        self.assertEqual([e[3] for e in result['excluded']],['outside_window','unknown_date'])
+
+    def test_page_owner(self):
+        p=dict(offset=0,rows=1,total=1)
+        doc={S:[{}],'request':{'bioguideId':'m001184'},'pagination':{'count':1}}
+        self.assertEqual(page_meta(doc,p,M,S),1)
+        for change in (dict(memberId=F),dict(request={}),dict(request={'bioguideId':'M001184 '}),
+                       dict(pagination={'count':2})):
+            self.assertRaises(ValueError,page_meta,dict(doc,**change),p,M,S)
+        for bad in ('M001185','m001184/',' M001184','ｍ001184'):
+            self.assertRaises(ValueError,member,bad)
 
     def test_actual_baseline(self):
         import test_introduction_union as old
