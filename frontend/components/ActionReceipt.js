@@ -299,6 +299,21 @@ function SourcesSection({ sources, digest }) {
                     state or local officials are not already detaining the person.
                   </p>
                 )}
+                {source.excerpt.action === "house:118:2:220" && (
+                  <div data-inspection="" className="mb-3 space-y-2">
+                    <p><a className="source-link" href={source.excerpt.law} target="_blank" rel="noreferrer">Public Law 118-71</a>{" "}
+                      takes effect 90 days after specific funding becomes available to DOJ and its inspector general.
+                      Higher-risk facilities get more frequent inspections.</p>
+                    <p>The inspector general has six months from completion of an inspection or qualifying group
+                      to submit the final report. The Bureau of Prisons has 60 days from report issuance to
+                      respond with a corrective plan.</p>
+                    <p><strong>One documented inspection</strong>{" "}DOJ’s inspector general inspected USP Canaan
+                      on June 2–5, 2025. The <a className="source-link" href={source.excerpt.report}
+                      target="_blank" rel="noreferrer">inspection report</a> was{" "}
+                      <a className="source-link" href={source.excerpt.release} target="_blank" rel="noreferrer">released May 21, 2026</a>.
+                      These dates alone cannot establish deadline compliance.</p>
+                  </div>
+                )}
                 {source.excerpt.authorization && (
                   <p data-authorization="" className="mb-2">{source.excerpt.authorization}</p>
                 )}

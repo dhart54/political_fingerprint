@@ -151,3 +151,20 @@ test("Roll 151 annual authorization cannot come from the prior bill or the later
   }
   assert.equal(passageExcerpt(item, actionSources[0], [{url:evidence.clerk.url}]), null);
 });
+
+test("oversight inspection evidence requires exact amended suspension and its House text", async () => {
+  const { inspectionRow } = await import("./role-fixtures.mjs");
+  function excerpt(patch) {
+    const row = {...inspectionRow, ...patch};
+    const { actionSources, voteSources } = buildPublicReceipt(row);
+    return passageExcerpt(row, actionSources[0], voteSources);
+  }
+  const bound = excerpt({});
+  assert.equal(bound.roll, 220);
+  assert.match(bound.report, /26-055\.pdf$/);
+  assert.match(bound.release, /penitentiary-canaan$/);
+  for (const bad of [{question:"On Passage"}, {session:1}, {source_url:null}, {final_result:"Failed"},
+    {source_url:"https://clerk.house.gov/Votes/2025220"}, {vote_context:{stage:"ENR"}},
+    {raw_evidence:{measure_id:"119hr3019"}}, {source_basis:[bound.law]}, {source_basis:[bound.report]},
+    {source_basis:[controls[2].text]}, {interpretation_status:"ambiguous"}]) assert.equal(excerpt(bad), null);
+});

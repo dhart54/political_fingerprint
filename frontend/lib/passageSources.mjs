@@ -97,18 +97,25 @@ export function passageExcerpt(row, source, votes) {
   if (!originals.length || [source, ...originals].some(s =>
     [s.stage, s.version, s.bill_version].some(v => v != null && v !== pin.version)
     || (s.canonical_action_id != null && s.canonical_action_id !== pin.action))) return null;
-  const html = "https://clerk.house.gov/Votes/2025" + pin.roll;
-  const xmlUrl = "https://clerk.house.gov/evs/2025/roll" + String(pin.roll).padStart(3, "0") + ".xml";
-  const allowed = url => url === html || url === xmlUrl;
+  const inspection = pin.action === "house:118:2:220";
+  const [, term, session] = pin.action.split(":");
+  const congress = Number(term);
+  const year = pin.date.slice(0, 4);
+  const html = "https://clerk.house.gov/Votes/" + year + pin.roll;
+  const xmlUrl = "https://clerk.house.gov/evs/" + year + "/roll" + String(pin.roll).padStart(3, "0") + ".xml";
+  const allowed = url => url === html || (!inspection && url === xmlUrl);
   if (!votes.every(v => allowed(v.url) && (!v.readableUrl || allowed(v.readableUrl)))) return null;
   function matchesPin(item) {
     const ref = item.measure_reference;
     return item.canonical_action_id === pin.action && item.chamber === "house"
-      && item.congress === 119 && String(item.session) === "1" && item.rollcall_number === pin.roll
-      && item.vote_date === pin.date && item.question === "On Passage"
-      && ref?.congress === 119 && String(ref.type) + ref.number === pin.measure
-      && (item.measure_id == null || item.measure_id === "119" + pin.measure)
+      && item.congress === congress && String(item.session) === session && item.rollcall_number === pin.roll
+      && item.vote_date === pin.date && item.question === (pin.question ?? "On Passage")
+      && ref?.congress === congress && String(ref.type) + ref.number === pin.measure
+      && (item.measure_id == null || item.measure_id === congress + pin.measure)
       && [item.bill_version, item.version, item.stage].every(v => v == null || v === pin.version)
+      && (!inspection || (item.final_result === "Passed" && allowed(item.source_url)
+        && (item.vote_sources == null || (Array.isArray(item.vote_sources) && item.vote_sources.length > 0
+          && item.vote_sources.every(v => allowed(v?.url ?? v?.source_url ?? v))))))
       && (item.source_url == null || allowed(item.source_url))
       && item.amendment_id == null && item.amendment_reference == null
       && (item.interpretation_status == null || item.interpretation_status === "interpreted")

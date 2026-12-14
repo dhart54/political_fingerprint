@@ -72,6 +72,7 @@ def health_limits(pin, proof):
 
 
 def reader_entries():
+    import oversight
     # Preserve the narrower, separately frozen independence comparisons.
     import material
     import renewal
@@ -81,6 +82,7 @@ def reader_entries():
             result[index] = justice_limits(pin, material.packet()['late'])
         elif pin['roll'] == 151:
             result[index] = health_limits(pin, renewal.packet())
+    result.append(oversight.inspection(oversight.inspection_packet()))
     return result
 
 
@@ -92,4 +94,4 @@ if __name__ == '__main__':
     if sys.argv[1:] == ['--write']:
         TARGET.write_text(source)
     house.check(source == TARGET.read_text(), 'locator drift')
-    print('Verified 4 actions, 5 whole-document references, no remote fragments.')
+    print('Verified 5 actions, 6 whole-document references, no remote fragments.')

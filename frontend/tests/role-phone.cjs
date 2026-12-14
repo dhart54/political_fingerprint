@@ -293,6 +293,24 @@ async function check() {
         assert.equal(await page.locator("[data-passage-scope]").count(),0);
       }
       for (const pin of pinsBySource) {
+        if (pin.roll === 220) {
+          const { inspectionRow } = require("./role-fixtures.mjs");
+          const markup = render(Receipt, {...props, row:inspectionRow});
+          await page.setContent('<meta name="viewport" content="width=device-width"><style>'+css.css+'</style>'+markup);
+          const panel = page.locator("[data-passage]");
+          await panel.locator("summary").click();
+          await panel.evaluate(el => el.scrollIntoView({block:"start"}));
+          const detail = panel.locator("[data-inspection]");
+          assert.match(await detail.innerText(), /90 days.*funding[\s\S]*six months from completion[\s\S]*60 days from report issuance[\s\S]*USP Canaan[\s\S]*cannot establish deadline compliance/);
+          assert.deepEqual(await panel.locator("blockquote p").allTextContents(), pin.paragraphs);
+          assert.deepEqual(await page.locator('a[target="_blank"]').evaluateAll(nodes => nodes.map(n => n.href)),
+            [inspectionRow.source_url, pin.source, pin.law, pin.report, pin.release]);
+          const box = await detail.boundingBox();
+          assert.ok(box.y >= 0 && box.y + box.height <= height, JSON.stringify(box));
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          await page.evaluate(() => window.scrollTo(0, 0));
+          continue;
+        }
         const c = controls.find(item => item.roll === pin.roll);
         const patch = { ...project(owner, c, pins(owner, c)), source_basis: [pin.source] };
         assert.deepEqual(await show(patch), [c.clerk, pin.source]);

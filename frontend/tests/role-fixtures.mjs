@@ -80,3 +80,11 @@ export function partRow(roll) {
     final_result: [75, 259, 260, 287].includes(roll) ? "Failed" : "Agreed to",
   };
 }
+
+export const inspectionRow = {
+  canonical_action_id: "house:118:2:220", chamber: "house", congress: 118, session: 2,
+  rollcall_number: 220, vote_date: "2024-05-21", measure_reference: {congress:118, type:"hr", number:3019},
+  question: "On Motion to Suspend the Rules and Pass, as Amended", final_result:"Passed",
+  action_label:"Federal Prison Oversight Act", source_url:"https://clerk.house.gov/Votes/2024220",
+  source_basis:["https://www.govinfo.gov/content/pkg/BILLS-118hr3019eh/html/BILLS-118hr3019eh.htm"],
+};

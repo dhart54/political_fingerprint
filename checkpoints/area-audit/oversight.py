@@ -48,3 +48,37 @@ def relationship():
 
 if __name__ == '__main__':
     print('Justice/Public Safety 202533 and 2024220:', relationship())
+
+
+def inspection_packet():
+    return read('inspection.json', '5554dd1311376069a44d8059fbafa1344a67db58e92db09f14f096ac27df9917')
+
+
+def inspection(p):
+    import re
+    original = packet()
+    vote = verify(original)
+    for key in ('schedule', 'risk', 'report', 'response', 'effective'):
+        text = re.sub(r'<<NOTE: .*?>> |\[\[Page 138 STAT\. \d+\]\] ', '', p['law'][key])
+        check(text == p['house'][key], key)
+    h, a = p['house'], p['agency']
+    check('Higher risk facilities shall receive more frequent inspections' in h['schedule']
+          and '18 months after the date of enactment' in h['risk']
+          and 'shall establish methodology and protocols' in h['risk']
+          and '6 months after the completion' in h['report']
+          and 'group of inspections' in h['report']
+          and '60 days after the date on which the Inspector General issues' in h['response']
+          and '90 days after the date on which appropriations are made available' in h['effective']
+          and 'for the specific purpose' in h['effective'], 'deadline anchors')
+    check('June 2, and Thursday, June 5, 2025' in a['visit']
+          and 'Office of the Inspector General (OIG) conducted an unannounced' in a['visit']
+          and 'Penitentiary (USP) Canaan' in a['visit'] and a['heading'].endswith('Penitentiary Canaan')
+          and 'consistent with the Federal Prison Oversight Act' in a['basis']
+          and a['report'] == 'Report No. 26-055 May 2026' and a['release'] == 'May 21, 2026'
+          and p == inspection_packet(), 'agency and source binding')
+    return dict(action='house:118:2:220', roll=220, measure='hr3019', date=vote.day,
+                version=vote.stage, question=vote.question, source=vote.source,
+                section='House text · §2(a)–(b), selected clauses',
+                paragraphs=[original['eh'][key] for key in ('scope', 'duty')] +
+                           [h[key] for key in ('schedule', 'report', 'response', 'effective')],
+                law=original['law']['url'], report=a['url'], release=a['announcement'])

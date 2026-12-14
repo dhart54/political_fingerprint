@@ -66,6 +66,27 @@ export default Object.freeze([
       "13 (E)(i) is inadmissible under paragraph\n14 (6)(A), (6)(C), or (7) of section 212(a); and\n15 ‘‘(ii) is charged with, is arrested for, is\n16 convicted of, admits having committed, or ad-\n17 mits committing acts which constitute the es-\n18 sential elements of any burglary, theft, larceny,\n19 shoplifting, or assault of a law enforcement offi-\n20 cer offense, or any crime that results in death\n21 or serious bodily injury to another person,’’;",
       "6 ‘‘(3) DETAINER.—The Secretary of Homeland\n7 Security shall issue a detainer for an alien described\n8 in paragraph (1)(E) and, if the alien is not other-\n9 wise detained by Federal, State, or local officials,\n10 shall effectively and expeditiously take custody of the\n11 alien.’’."
     ]
+  },
+  {
+    "action": "house:118:2:220",
+    "roll": 220,
+    "measure": "hr3019",
+    "date": "2024-05-21",
+    "version": "EH",
+    "question": "On Motion to Suspend the Rules and Pass, as Amended",
+    "source": "https://www.govinfo.gov/content/pkg/BILLS-118hr3019eh/html/BILLS-118hr3019eh.htm",
+    "section": "House text · §2(a)–(b), selected clauses",
+    "paragraphs": [
+      "``(C) Covered facility.--The term `covered facility'-- ``(i) means a correctional facility operated by the Bureau; and ``(ii) does not include a post- incarceration residential re-entry center.",
+      "``(2) Inspections of covered facilities by the inspector general.-- ``(A) Establishment of inspections regime.-- ``(i) In general.--The Inspector General shall conduct periodic inspections of covered facilities pursuant to the requirements of this subsection.",
+      "``(C) Inspection schedule.--An inspection of a covered facility under this subsection shall be conducted on a schedule based on the combined risk score of the covered facility as described in subparagraph (E) and the following considerations: ``(i) Higher risk facilities shall receive more frequent inspections.",
+      "``(D) Report.-- ``(i) In general.--Not later than 6 months after the completion of an inspection of a covered facility under this subsection, or a group of inspections that assess the same or similar issues at more than 1 facility, the Inspector General shall submit a final copy of the report to the Attorney General, the appropriate congressional committees, employee representative organizations, and the public, that addresses 1 or more of the following topics:",
+      "``(F) Bureau response to report.-- ``(i) In general.--Not later than 60 days after the date on which the Inspector General issues a report under subparagraph (D), the Bureau shall respond in writing to the inspection report, which shall include a corrective action plan.",
+      "(b) Effective Date.--This Act, and the amendments made by this Act, shall take effect on the date that is 90 days after the date on which appropriations are made available to the Inspector General of the Department of Justice and the Department of Justice for the specific purpose of carrying out the provisions of this Act and the amendments made by this Act."
+    ],
+    "law": "https://www.govinfo.gov/content/pkg/PLAW-118publ71/html/PLAW-118publ71.htm",
+    "report": "https://oig.justice.gov/sites/default/files/reports/26-055.pdf",
+    "release": "https://oig.justice.gov/news/doj-oig-releases-inspection-bops-united-states-penitentiary-canaan"
   }
 ].map(pin => {
   Object.freeze(pin.paragraphs);

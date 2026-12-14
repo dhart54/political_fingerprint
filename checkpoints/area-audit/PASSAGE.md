@@ -87,3 +87,34 @@ and p. 3 lines 6–11. Both conditions in (1)(E) are necessary. A qualifying arr
 one alternative for (ii). Paragraph (3) distinguishes issuing the detainer from taking
 custody if officials are not already detaining the person. This clause does not determine
 what other authorities require or what happened to any individual.
+
+## Federal Prison Oversight Act • House Roll 220
+
+The sanitized [Clerk header](https://clerk.house.gov/Votes/2024220) records passage of
+H.R. 3019 on May 21, 2024 on the motion to suspend the rules and pass as amended.
+The [House text](https://www.govinfo.gov/content/pkg/BILLS-118hr3019eh/html/BILLS-118hr3019eh.htm)
+and [Public Law 118-71](https://www.govinfo.gov/content/pkg/PLAW-118publ71/html/PLAW-118publ71.htm)
+approved July 25 agree on these selected clauses. Section 2(a) adds 5 USC §413(e).
+DOJ's Inspector General conducts periodic inspections of Bureau-operated correctional
+facilities, excluding post-incarceration residential re-entry centers. Notice is optional.
+
+| Provision | Trigger | Duty |
+|---|---|---|
+| §2(b) | Specific appropriations available to both DOJ and its Inspector General | Act takes effect 90 days later. Funding date unverified. |
+| (2)(C), (E) | Risk methodology and protocols within 18 months of enactment | Risk-based schedule with more frequent inspections for higher-risk facilities. The 18 months concerns methodology, not completion of inspections. |
+| (2)(D)(i) | Completion of a covered inspection or qualifying multi-facility group | Within six months the Inspector General must submit the final report to the Attorney General, specified committees, employee representatives and public. |
+| (2)(F)(i) | Inspector General issues a (D) report | Bureau must respond in writing with a corrective action plan within 60 days. |
+
+[DOJ OIG report 26-055](https://oig.justice.gov/sites/default/files/reports/26-055.pdf)
+documents an unannounced visit at USP Canaan June 2–5, 2025. The report describes
+its work as consistent with the Act and notes an appropriations lapse delayed
+report completion and release. The [release announcement](https://oig.justice.gov/news/doj-oig-releases-inspection-bops-united-states-penitentiary-canaan)
+is dated May 21, 2026. These establish one visit and publication. They do not establish
+the effective date, statutory inspection completion date, submission to all recipients,
+timeliness, corrective action or systemwide performance.
+
+Replay `python -B -m unittest test_inspection test_owner_check` then `python -B locators.py`.
+The two pinned packets cover selected extracts with wrapped whitespace joined.
+Only statutory page and editorial note markers are removed in the deadline comparison.
+The existing comparison inventory stays frozen. The native excerpt requires the
+original House source and exact question. No profile is assigned from this test.
