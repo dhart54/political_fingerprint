@@ -75,3 +75,69 @@ class Shadow(unittest.TestCase):
         result = view(data)
         self.assertEqual(result['trace'][Y]['after'],'missing projection')
         self.assertEqual(result['packet']['groups'],[])
+
+    def test_shared_anchor_changes_only_for_stronger_question_fit(self):
+        # Fixture only. The curated anchor is the earlier certification proposal.
+        # For the general question either offer fits. For joint publication only
+        # the replacement fits. Passage is eligible for its own question only.
+        from certification import compare, packet
+        docs = packet()
+        self.assertFalse(compare(docs)['independent_proposals'])
+
+        def evaluate(owner, parts, *, joint):
+            data = json.loads(shadow(owner, parts))['packet']
+            self.assertEqual(data['owner'], owner)
+            self.assertEqual(data['episodes'], ['HALT'])
+            fits = set()
+            for group in data['groups']:
+                if group['role'] != 'amendment decision' or group['family'] != 'certification':
+                    continue
+                for key in group['variants']:
+                    action = data['variants'][key]['action']
+                    offer = docs[{X:'early', Y:'late'}[key]]['offer']['text']
+                    if action['question'] == 'overdose forecast prerequisite' and (
+                            not joint or 'certify jointly in the Federal Register' in offer):
+                        fits.add(key)
+            # Preserve the curated anchor on equal fit. No fallback to a weaker
+            # variant when the narrow question cannot be answered.
+            if X in fits:
+                return X
+            return next(iter(fits)) if len(fits) == 1 else None
+
+        for owner, peer in ((A, B), (B, A)):
+            with self.subTest(owner=owner):
+                strong = synthetic(owner, {P:'direct', Y:'direct', X:'direct'})
+                thin = synthetic(peer, {X:'direct', Y:None, P:'direct'})
+                parts = {peer:thin, owner:strong}
+                original = deepcopy(parts)
+                inactive = baseline(owner, parts)
+                self.assertTrue(inactive['presentations'])
+                self.assertTrue(all(p['tier'] == 'receipts_only' for p in inactive['presentations']))
+                self.assertEqual(evaluate(owner, parts, joint=True), Y)
+                self.assertIsNone(evaluate(peer, parts, joint=True))
+                for token in (owner, peer):
+                    self.assertEqual(evaluate(token, parts, joint=False), X)
+                self.assertEqual(parts, original)
+                self.assertEqual(baseline(owner, parts), inactive)
+
+                # Same broad question and same available receipts. Only the
+                # independently pinned relevance of the anchor changes.
+                local = synthetic(owner, {X:'context', Y:'direct', P:'direct'})
+                divergent = {owner:local, peer:thin}
+                self.assertEqual(evaluate(owner, divergent, joint=False), Y)
+                self.assertEqual(evaluate(peer, divergent, joint=False), X)
+                self.assertEqual(evaluate(owner, {owner:local}, joint=False), Y)
+                self.assertEqual(baseline(owner, divergent), inactive)
+                self.assertNotIn('presentations', json.loads(shadow(owner, divergent)))
+
+                both = {owner:strong, peer:synthetic(peer, {X:'direct', Y:'direct'})}
+                for token in both:
+                    self.assertEqual(evaluate(token, both, joint=True), Y)
+                copies = deepcopy(strong)
+                for field in ('bindings', 'reviews'):
+                    copies[field] *= 8
+                self.assertEqual(shadow(owner, {owner:copies}), shadow(owner, parts))
+                self.assertEqual(evaluate(owner, {owner:copies}, joint=True), Y)
+                copies['stages'][Y] = strong['stages'][P]
+                self.assertIsNone(evaluate(owner, {owner:copies}, joint=True))
+                self.assertEqual(evaluate(owner, {owner:copies}, joint=False), X)
