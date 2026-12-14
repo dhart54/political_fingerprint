@@ -8,7 +8,9 @@ Other lane cosponsoredLegislation. status accepts authenticated GovInfo
 BILLSTATUS only. Omit unavailable status files (use []). Raw member API JSON
 and plain XML, no ZIP, no network. Source rows are 1-based within each SHA.
 Require request Bioguide and pagination.count (or independently pinned page
-total in manifest field total). Preserve raw bytes. Scope is discovery by introduction, not historical membership or current status.
+total in manifest field total). Preserve raw bytes. Scope is a literal index-date screen, not historical membership or current status.
+index_rows entries are [lane, literal index date, page SHA, 1-based position].
+Date alignment describes equality only. No general field semantics inferred.
 """
 import json, re, sys, unittest
 from collections import Counter, defaultdict
@@ -67,8 +69,8 @@ def item(r):
         need(path,'official item URL')
     congress=str(r.get('congress',''))
     need(re.fullmatch('[1-9][0-9]{0,2}',congress),'Congress required')
-    kinds={str(r[f]).lower().replace('.','') for f in ('type','amendmentType','billType') if f in r}
-    numbers={str(r[f]) for f in ('number','amendmentNumber','billNumber') if f in r}
+    kinds={str(r[f]).lower().replace('.','') for f in ('type','amendmentType','billType') if r.get(f) is not None}
+    numbers={str(r[f]) for f in ('number','amendmentNumber','billNumber') if r.get(f) is not None}
     if path and path[1]=='amendment' and path[3]=='hamdt':
         kinds.add(path[3])
         numbers.add(path[4])
@@ -77,6 +79,7 @@ def item(r):
     need(re.fullmatch('hr|s|[hs](?:conres|jres|res|amdt)',kind) and
          re.fullmatch('[1-9][0-9]*',num),'item parts')
     am=kind.endswith('amdt')
+    if am: need(path,'amendment URL required')
     if path:
         need(path.groups()==('amendment' if am else 'bill',congress,kind,num),'index URL conflict')
     k=congress+kind+num
@@ -115,7 +118,9 @@ def evidence(raw,key):
     facts={lead:('primary',intro,None)} if lead in (F,M) else {}
     for row in bill.findall('cosponsors/item'):
         who=row.findtext('bioguideId')
-        if who not in (F,M): continue
+        if who not in (F,M):
+            need(not who or who.strip().upper() not in (F,M),'noncanonical status ID')
+            continue
         original=(row.findtext('isOriginalCosponsor') or '').lower()
         when=row.findtext('sponsorshipDate')
         stop=row.findtext('sponsorshipWithdrawnDate') or row.findtext('withdrawalDate')
@@ -207,28 +212,45 @@ def audit(owner,rows,status):
         links=groups[k]
         dates={x[1] for x in links}
         role,when,withdrawn=facts.get(k,('unknown',None,None))
+        # The member endpoint label introducedDate alone cannot establish
+        # either date. Only an exact independent event can explain a match.
+        intro=status[k][0] if k in status else None
+        indexed=next(iter(dates)) if len(dates)==1 else None
+        matches_intro=bool(intro and indexed==intro)
+        matches_join=bool(k in lanes[C] and role in ('original','later')
+                          and k in status and status[k][1].get(owner)==(role,when,withdrawn)
+                          and indexed==when)
+        alignment='uninterpreted' if links else 'unobserved'
         issue=[]
         if not links: issue.append('index unobserved: check original owner pages')
         if k in both or len(dates)>1 or role=='held' or (links and (
            (role=='primary' and k in lanes[C]) or (role in ('original','later') and k in lanes[S]) or
            (role in ('primary','original') and when not in dates) or
-           (k in status and status[k][0] not in dates))):
+           (intro and not (matches_intro or matches_join)))):
             issue.append('hold conflict: reconcile exact print, owner ID and dated status')
             role,when,withdrawn='held',None,None
-        elif role=='unknown' and links:
+            alignment='held'
+        elif matches_intro and matches_join:
+            alignment='matches_both'
+        elif matches_join:
+            alignment='matches_owner_cosponsorship'
+        elif matches_intro:
+            alignment='matches_measure_introduction'
+        if role=='unknown' and links:
             issue.append('need BILLSTATUS owner ID and sponsorship date/original flag' if k in lanes[C]
                          else 'need introduced print with sponsor ID or BILLSTATUS sponsor')
         if role in ('original','later') and not withdrawn:
             issue.append('withdrawal unknown: need dated change history')
         if when and when>END: issue.append('event after cutoff')
         queue.append(dict(measure=k,baseline=k in BASE,index_rows=links,
+            index_date=indexed,index_alignment=alignment,status_introduction=intro,
             role=role,event=when,withdrawal=withdrawn,within_cutoff=when<=END if when else None,
             withdrawn_by_cutoff=withdrawn<=END if withdrawn else None,
             status_sha256=status[k][2] if k in status else None,needs=issue))
     expected=(49,882) if owner==F else (57,180)
     observed=(len(lanes[S]),len(lanes[C]))
     return dict(role_states_in_index=dict(Counter(x['role'] for x in queue if x['index_rows'])),
-                scope='118/119 by introduction through '+END,raw_rows=len(rows),counts=dict(counts),
+                scope='118/119 index date screen through '+END+'; role history incomplete',raw_rows=len(rows),counts=dict(counts),
                 distinct_sponsored=observed[0],distinct_cosponsored=observed[1],
                 within_lane_extra_rows=sum(map(len,groups.values()))-sum(observed),
                 distinct_union=len(union),intersection=sorted(both),baseline_matched=sorted(BASE&union),
@@ -336,6 +358,51 @@ class Replay(unittest.TestCase):
             self.assertRaises(ValueError,page_meta,dict(doc,**change),p,M,S)
         for bad in ('M001185','m001184/',' M001184','ｍ001184'):
             self.assertRaises(ValueError,member,bad)
+
+    def test_nullable_amendment_aliases(self):
+        r=dict(type=None,amendmentNumber='13',congress=119,
+               url='https://api.congress.gov/v3/amendment/119/hamdt/13',
+               introducedDate='2025-02-06')
+        expected=('119hamdt13','2025-02-06',True)
+        self.assertEqual(item(r),expected)
+        self.assertEqual(item(dict(r,number=None)),expected)
+        self.assertEqual(item(dict(r,amendmentNumber=None)),expected)
+        for bad in [dict(type=''),dict(type=' '),dict(number=''),dict(number=' '),
+                    dict(amendmentNumber='14'),dict(amendmentType='SAMDT'),dict(type='HR'),
+                    dict(url=r['url'].replace('/hamdt/','/HAMDT/'))]:
+            self.assertRaises(ValueError,item,dict(r,**bad))
+        del r['url']
+        self.assertRaises(ValueError,item,dict(r,type='HAMDT'))
+
+    def test_cosponsor_index_dates(self):
+        # Synthetic XML matching the two sanitized date pairs, no archive bytes.
+        for n,intro,joined in [('38','2025-06-17','2025-06-24'),('68','2026-01-07','2026-01-08')]:
+            key='119hconres'+n
+            lead=M if n=='38' else 'X000001'
+            xml=(f'<billStatus><bill><congress>119</congress><type>HCONRES</type><number>{n}</number>'
+                 f'<introducedDate>{intro}</introducedDate><sponsors><item><bioguideId>{lead}</bioguideId>'
+                 f'</item></sponsors><cosponsors><item><bioguideId>{F}</bioguideId>'
+                 f'<sponsorshipDate>{joined}</sponsorshipDate><isOriginalCosponsor>false</isOriginalCosponsor>'
+                 '</item></cosponsors></bill></billStatus>').encode()
+            status={key:(*evidence(xml,key),sha256(xml).hexdigest())}
+            def result(d,lane=C,owner=F,proof=status):
+                raw=dict(type='HCONRES',number=n,congress=119,introducedDate=d,
+                         url=f'https://api.congress.gov/v3/bill/119/hconres/{n}?format=json')
+                rows=[(lane,*item(raw),'page',1)]
+                return next(x for x in audit(owner,rows,proof)['review'] if x['measure']==key)
+            r=result(joined)
+            self.assertEqual((r['index_date'],r['status_introduction'],r['event'],r['role']),
+                             (joined,intro,joined,'later'))
+            self.assertEqual(r['index_alignment'],'matches_owner_cosponsorship')
+            self.assertIsNone(r['withdrawn_by_cutoff'])
+            self.assertEqual(result(intro)['index_alignment'],'matches_measure_introduction')
+            self.assertEqual(result(joined,proof={})['index_alignment'],'uninterpreted')
+            self.assertEqual(result(joined,proof={})['role'],'unknown')
+            self.assertEqual(result(joined,S)['role'],'held')
+            self.assertEqual(result(joined,C,M)['role'],'held')
+            self.assertEqual(result('2026-02-02')['role'],'held')
+            self.assertRaises(ValueError,evidence,xml.replace(F.encode(),F.lower().encode()),key)
+            self.assertRaises(ValueError,evidence,xml,key.replace('119','118'))
 
     def test_actual_baseline(self):
         import test_introduction_union as old
