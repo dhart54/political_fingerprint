@@ -1,6 +1,18 @@
 """Offline jump aid for an isolated candidate. Run in checkpoints/area-audit:
  python -B test_vote_finder.py --phone /path/to/frontend
- python -B test_vote_finder.py BASE_SHA TRUST_SHA neutral.json LINKS_SHA links.json
+ python -B test_vote_finder.py BASE_SHA TRUST_SHA neutral.json LINKS_SHA links.json [CENSUS_SHA census.json]
+
+For the single candidate with the Education Roll 19 exception supply the
+independently pinned stripped 1949-question array accepted by
+test_recommit_gate.census (never XML, viewer, personal records or link text).
+Both 118:2:19 Education rows in neutral.json and runtime observations must
+add date and question from the verified record and retain raw 2024019 href.
+Only those two links.json rows add alias={raw,canonical,census}, using the
+complete observed and canonical Clerk URLs and the census SHA256. Keep the
+normal id, owner, area, route and ref. Keep measure exact for bills, null
+for non-bill measures with the actual census measure in alias.measure.
+Include alias.measure for bills too. Use alias_kind(question) for kind. Never navigate, redirect or replace
+an anchor. Identity correspondence does not attest live URL equivalence.
 
 Independently verify separate candidate bytes and the raw UTF-8 manifest.
 Manifest = {edition:BASE_SHA,rows:[...]}, one row per Clerk record on each
@@ -60,7 +72,35 @@ PASSAGES={prior.JU:('house:118:2:220','118hr3019'),prior.ED:('house:119:1:83','1
 KEY=('owner','area','route','ref','id')
 
 
-def generate(base,pin,raw,links_pin,links_raw):
+# Fingerprint of the ASCII candidate digest, not a new reader edition.
+EDITION_PIN='994a1ed40ff98a7a631f46ba36758f07369e4916499a47cd39b3eb79747f62e4'
+SPECIAL='house:118:2:19'
+RAW='https://clerk.house.gov/Votes/2024019'
+CANON='https://clerk.house.gov/Votes/202419'
+
+
+def read_census(blob,pin):
+    import test_recommit_gate as gate
+    require(sha256(Path(gate.__file__).read_bytes()).hexdigest()==
+            '9760e3d375177fa1f91c7d8b3c8d951535c539863fb0c63cc4fe47031d0cac2b','census parser')
+    gate.census(blob,pin)
+    one,=[x for x in json.loads(blob) if x['id']==SPECIAL]
+    require(all(one[k] for k in ('date','question','measure')),'unknown census fields')
+    return {k:one[k] for k in ('date','question','measure')}
+
+
+def alias_kind(question):
+    import test_question_admission as admission
+    if question in admission.PASS:
+        return 'passage'
+    if question in ('On Agreeing to the Amendment','On Agreeing to the Amendment, as Amended'):
+        return 'amendment'
+    if question==admission.gate.QUESTION:
+        return 'procedure'
+    return 'other'
+
+
+def generate(base,pin,raw,links_pin,links_raw,census_pin=None,census=None):
     require(re.fullmatch('[a-f0-9]{64}',base) and base not in ('0'*64,prior.edu.OLD)
             and sha256(raw).hexdigest()==pin,'edition or trust pin')
     data=json.loads(raw,object_pairs_hook=unique)
@@ -70,9 +110,17 @@ def generate(base,pin,raw,links_pin,links_raw):
     links=json.loads(links_raw,object_pairs_hook=unique)
     require(type(links)==dict and set(links)=={'edition','rows'} and links['edition']==base
             and type(links['rows'])==list and len(links['rows'])==len(data['rows']),'link scope')
+    exact=sha256(base.encode('ascii')).hexdigest()==EDITION_PIN
+    known=None
+    if census is not None or census_pin is not None:
+        require(exact and type(census)==bytes and sha256(census).hexdigest()==census_pin,'wrong census')
+        known=read_census(census,census_pin)
+    aliases=set()
     pins={}
     for link in links['rows']:
-        require(type(link)==dict and set(link)==set(KEY)|{'action','other'} and
+        require(type(link)==dict,'link record')
+        extra={'alias'} if link.get('id')==SPECIAL and link.get('area')==prior.ED and known else set()
+        require(set(link)==set(KEY)|{'action','other'}|extra and
                 all(type(link[k])==str for k in KEY) and type(link['other'])==list and
                 all(type(url)==str and re.fullmatch(r'https://(?:[a-z0-9-]+[.])+(?:gov|house[.]gov)/[^\s<>"]+',url)
                     and not re.match(r'https://clerk[.]house[.]gov/',url,re.I) for url in link['other']),
@@ -83,7 +131,9 @@ def generate(base,pin,raw,links_pin,links_raw):
     seen=set()
     routes={}
     for r in data['rows']:
-        require(type(r)==dict and set(r)==FIELDS and all(type(r[k])==str for k in FIELDS-{'measure'}),
+        special=type(r)==dict and r.get('id')==SPECIAL and r.get('area')==prior.ED and exact
+        extra={'date','question'} if special else set()
+        require(type(r)==dict and set(r)==FIELDS|extra and all(type(r[k])==str for k in FIELDS-{'measure'}),
                 'neutral fields')
         route=r['route']
         require(all(re.fullmatch('[A-Za-z0-9:._/-]{1,128}',r[k]) for k in ('route','ref'))
@@ -93,7 +143,7 @@ def generate(base,pin,raw,links_pin,links_raw):
         require(match,'question')
         congress,session,roll=match.groups()
         year=2023+2*(int(congress)-118)+int(session)-1
-        require(r['clerk']==f'https://clerk.house.gov/Votes/{year}{roll}' and
+        require(r['clerk']==(RAW if special else f'https://clerk.house.gov/Votes/{year}{roll}') and
                 (r['measure'] is None or type(r['measure'])==str and
                  re.fullmatch(congress+'(?:hr|s)[1-9][0-9]{0,4}',r['measure'])),'source identity')
         for k in ('id','ref'):
@@ -102,6 +152,17 @@ def generate(base,pin,raw,links_pin,links_raw):
             seen.add(key)
         link=pins.pop(tuple(r[k] for k in KEY),None)
         require(link is not None,'missing independent link record')
+        if special:
+            require(known and r['owner'] not in aliases and
+                    link.get('alias')==dict(raw=RAW,canonical=CANON,census=census_pin,measure=known['measure'])
+                    and r['kind']==alias_kind(known['question'])
+                    and r['date']==known['date'] and r['question']==known['question']
+                    and r['measure']==(known['measure'] if re.fullmatch('118(?:hr|s)[1-9][0-9]*',
+                                                                        known['measure']) else None),
+                    'unattested Roll 19')
+            aliases.add(r['owner'])
+        else:
+            require('alias' not in link,'unexpected alias')
         spec=PASSAGES.get(r['area'])
         allowed=spec is not None and r['id']==spec[0]
         require(link['action']==(r['clerk'] if allowed else None) and
@@ -112,6 +173,8 @@ def generate(base,pin,raw,links_pin,links_raw):
             scoped=[r for r in data['rows'] if r['route']==route]
             require(len(scoped)==(7 if area==prior.JU else 15) and
                     sum(r['action'] is not None for r in scoped)==1,'incomplete route')
+    if known or (exact and any(area==prior.ED for _,area in routes.values())):
+        require(aliases==set(prior.OWNERS),'missing paired alias')
     return JS.replace('__PIN__',json.dumps(data,sort_keys=True,ensure_ascii=True))
 
 
@@ -164,6 +227,7 @@ const mountVoteFinder=(()=>{
        const r=rows[i],node=r?.node,c=r?.clerkAnchor,prev=rows[i-1]?.node;
        return ['owner','route','area'].every(k=>a[k]===s[k])&&
          ['owner','route','area','ref','id','kind','measure','clerk'].every(k=>r?.[k]===s[k])&&
+         (!s.date||(r.date===s.date&&r.question===s.question))&&
          node instanceof HTMLElement&&node!==list&&list.contains(node)&&
          (!prev||(!prev.contains(node)&&(prev.compareDocumentPosition(node)&4)))&&
          links(s,r,i);
@@ -261,6 +325,33 @@ def sample_links():
     return out
 
 
+def alias_sample():
+    # Explicitly synthetic semantics. No historical bill, date or question inferred.
+    data,links=sample(),sample_links()
+    known=dict(date='2024-01-01',measure='118hr99999',question='Fixture question')
+    blob=b'isolated synthetic census stub'
+    for r,l in zip(data['rows'],links['rows']):
+        if r['area']!=prior.ED: continue
+        if r['id']=='house:118:1:401':
+            r.update(known,id=SPECIAL,clerk=RAW)
+            l.update(id=SPECIAL,alias=dict(raw=RAW,canonical=CANON,census=sha256(blob).hexdigest(),
+                                          measure=known['measure']))
+        elif r['id']=='house:118:1:402':
+            r.update(id='house:118:1:19',clerk='https://clerk.house.gov/Votes/202319')
+            l.update(id=r['id'])
+    return data,links,known,blob
+
+
+def compile_alias(sample_args):
+    from unittest.mock import patch
+    data,links,known,blob=sample_args
+    raw,extra=json.dumps(data).encode(),json.dumps(links).encode()
+    with patch(__name__+'.EDITION_PIN',sha256(sample()['edition'].encode()).hexdigest()), \
+         patch(__name__+'.read_census',return_value=known):
+        return generate(data['edition'],sha256(raw).hexdigest(),raw,sha256(extra).hexdigest(),
+                        extra,sha256(blob).hexdigest(),blob)
+
+
 def compile_test(data,links=None):
     raw=json.dumps(data).encode()
     extra=json.dumps(links or sample_links()).encode()
@@ -297,6 +388,32 @@ class Contract(unittest.TestCase):
             obj['rows'].pop(0)
         with self.assertRaises(ValueError):
             compile_test(d,links)
+
+    def test_alias_boundary(self):
+        data,links,known,blob=alias_sample()
+        js=compile_alias((data,links,known,blob))
+        self.assertEqual(js.count(RAW),2)
+        self.assertNotIn(CANON,js)
+        raw,extra=json.dumps(data).encode(),json.dumps(links).encode()
+        with self.assertRaises(ValueError):
+            generate(data['edition'],sha256(raw).hexdigest(),raw,sha256(extra).hexdigest(),
+                     extra,sha256(blob).hexdigest(),blob)
+        with self.assertRaises(ValueError):
+            read_census(blob,sha256(blob).hexdigest())
+        for change in (dict(clerk=CANON),dict(clerk=RAW+'0'),dict(clerk=RAW+'#a'),
+                       dict(clerk=RAW.replace('019','0019')),dict(owner=prior.OWNERS[1]),
+                       dict(area=prior.JU),dict(route='peer'),dict(id='house:119:1:19'),
+                       dict(kind='passage'),dict(question='On Passage'),dict(measure='118hr27'),dict(date='2024-01-02')):
+            args=alias_sample()
+            args[0]['rows'][1].update(change)
+            with self.assertRaises(ValueError): compile_alias(args)
+        for change in (dict(raw=CANON),dict(canonical=RAW),dict(census='0'*64),dict(measure='118hr1')):
+            args=alias_sample()
+            args[1]['rows'][1]['alias'].update(change)
+            with self.assertRaises(ValueError): compile_alias(args)
+        args=alias_sample()
+        args[0]['rows'][2]['clerk']='https://clerk.house.gov/Votes/2023019'
+        with self.assertRaises(ValueError): compile_alias(args)
 
     def test_noread(self):
         code=compile_test(sample())
@@ -436,6 +553,11 @@ for(const width of [320,360,390]){
      assert.equal(await page.locator('main:visible [data-key="house:119:1:33"] details').count(),0);
      assert(await detail.locator('blockquote').isVisible());
    }else{
+     await find('Roll 19',2);
+     await find('2023 Roll 19',1);await buttons.first().tap();assert.equal(await focus(),'house:118:1:19');
+     await find('2024 Roll 19',1);await page.keyboard.press('Enter');assert.equal(await focus(),'house:118:2:19');
+     assert.equal(await page.evaluate(()=>document.activeElement.querySelector('a[data-amendment-anchor="Clerk"]').getAttribute('href')),'https://clerk.house.gov/Votes/2024019');
+     await find('2025 Roll 19',0);
      await find('hr1048',3,true);await buttons.nth(1).tap();assert.equal(await focus(),'house:119:1:79');
      assert(await page.locator('main:visible [data-local-amendment="house:119:1:79"] p').isVisible());
      await find('Roll 80',1);await buttons.first().tap();assert.equal(await focus(),'house:119:1:80');
@@ -453,6 +575,13 @@ for(const width of [320,360,390]){
  }
  for(const mode of ['primary','secondary','random','changed','untyped','lost','misplaced','fake','role','owner','area','route','edition','swap','extra','missing','neighbor','wrongbill']){
    for(const route of routes)assert.equal(await boot(route,mode),false,mode);assert.equal(await field.count(),0);
+ }
+ for(const route of [routes[0],routes[2]]){
+   assert(await boot(route));
+   await find('2024 Roll 19',1);
+   await page.evaluate(()=>{window.observed.find(x=>x.id==='house:118:2:19').clerkAnchor.href='https://clerk.house.gov/Votes/202419'});
+   assert.equal(await field.count(),0);
+   await page.evaluate(()=>{window.observed.find(x=>x.id==='house:118:2:19').clerkAnchor.href='https://clerk.house.gov/Votes/2024019'});
  }
  assert(await boot(routes[1]));
  await page.evaluate(()=>{const p=window.observed[0].archivePanel;p.replaceWith(p.cloneNode(true))});
@@ -483,15 +612,17 @@ def phone(ui):
     raw=json.dumps(sel).encode()
     args=data['edition'],sha256(raw).hexdigest(),raw
     legacy=old.generate(*args)+'\nwindow.legacy=bindOfflineSources;\n'
-    script=legacy+prior.compile_fixture(data)+compile_test(sample())+'\nwindow.mount=mountVoteFinder;window.bind=bindAmendmentSlots;'
-    payload=dict(oldRows=old.contexts(*args),oldDocs=old.sources(),rows=sample()['rows'],data=data,script=script)
+    alias=alias_sample()
+    script=legacy+prior.compile_fixture(data)+compile_alias(alias)+'\nwindow.mount=mountVoteFinder;window.bind=bindAmendmentSlots;'
+    payload=dict(oldRows=old.contexts(*args),oldDocs=old.sources(),rows=alias[0]['rows'],data=data,script=script)
     subprocess.run(['node','-e',PHONE],cwd=ui,input=json.dumps(payload).encode(),check=True)
 
 
 if __name__=='__main__':
     if len(sys.argv)==3 and sys.argv[1]=='--phone':
         phone(Path(sys.argv[2]).resolve())
-    elif len(sys.argv)==6:
-        print(generate(sys.argv[1],sys.argv[2],Path(sys.argv[3]).read_bytes(),sys.argv[4],Path(sys.argv[5]).read_bytes()))
+    elif len(sys.argv) in (6,8):
+        print(generate(sys.argv[1],sys.argv[2],Path(sys.argv[3]).read_bytes(),sys.argv[4],Path(sys.argv[5]).read_bytes(),
+                       *([sys.argv[6],Path(sys.argv[7]).read_bytes()] if len(sys.argv)==8 else [])))
     else:
         sys.exit('Blocked without independently pinned candidate and neutral list')
