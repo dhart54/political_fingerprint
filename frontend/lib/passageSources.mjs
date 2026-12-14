@@ -94,13 +94,13 @@ export function passageExcerpt(row, source, votes) {
   const supplied = row.governed_receipt_projection?.action_meaning_sources || row.source_basis;
   if (!Array.isArray(supplied)) return null;
   const originals = supplied.filter(s => (s?.url || s?.source_url || s) === pin.source);
-  if (!originals.length || originals.some(s =>
+  if (!originals.length || [source, ...originals].some(s =>
     [s.stage, s.version, s.bill_version].some(v => v != null && v !== pin.version)
     || (s.canonical_action_id != null && s.canonical_action_id !== pin.action))) return null;
   const html = "https://clerk.house.gov/Votes/2025" + pin.roll;
   const xmlUrl = "https://clerk.house.gov/evs/2025/roll" + String(pin.roll).padStart(3, "0") + ".xml";
   const allowed = url => url === html || url === xmlUrl;
-  if (!votes.every(v => allowed(v.url))) return null;
+  if (!votes.every(v => allowed(v.url) && (!v.readableUrl || allowed(v.readableUrl)))) return null;
   function matchesPin(item) {
     const ref = item.measure_reference;
     return item.canonical_action_id === pin.action && item.chamber === "house"
@@ -108,7 +108,7 @@ export function passageExcerpt(row, source, votes) {
       && item.vote_date === pin.date && item.question === "On Passage"
       && ref?.congress === 119 && String(ref.type) + ref.number === pin.measure
       && (item.measure_id == null || item.measure_id === "119" + pin.measure)
-      && (item.bill_version == null || item.bill_version === pin.version)
+      && [item.bill_version, item.version, item.stage].every(v => v == null || v === pin.version)
       && (item.source_url == null || allowed(item.source_url))
       && item.amendment_id == null && item.amendment_reference == null
       && (item.interpretation_status == null || item.interpretation_status === "interpreted")

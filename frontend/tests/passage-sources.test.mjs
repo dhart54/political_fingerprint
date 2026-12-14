@@ -1,3 +1,4 @@
+import { passageExcerpt } from "../lib/passageSources.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -84,7 +85,6 @@ test("Clerk passage links remain independent of text and cannot cross questions"
 });
 
 test("local references bind a verified passage independently of URL fragments", async () => {
-  const { passageExcerpt } = await import("../lib/passageSources.mjs");
   const snippets = ["$50,000 or more", "substances causing overdose", "Unless specifically exempted", "shall issue a detainer"];
   for (const [i, c] of controls.entries()) {
     const item = fixture(c);
@@ -115,4 +115,24 @@ test("local references bind a verified passage independently of URL fragments", 
   assert.equal(pdf(enr), null);
   assert.equal(pdf(later), null);
   assert.deepEqual(pdf(floor).paragraphs, [base.floor.page2.join("\n"), base.floor.page3.join("\n")]);
+});
+
+test("Roll 33 qualifications stay with House passage even when another §2 is identical", () => {
+  const c = controls[2];
+  const item = fixture(c);
+  const { actionSources, voteSources } = buildPublicReceipt(item);
+  const get = (patch, votes = voteSources) => passageExcerpt({ ...item, ...patch }, actionSources[0], votes);
+  const pin = get({ vote_context: { stage:"EH" } });
+  assert.equal(pin.action, "house:119:1:33");
+  assert.equal(pin.paragraphs.length, 4);
+  assert.match(pin.paragraphs[1], /section 201.*other than this schedule/);
+  assert.match(pin.paragraphs[2], /may by order publish.*does not negate/);
+  assert.match(pin.paragraphs[3], /SEC\. 7\..*enactment of this Act/);
+  for (const conflict of [{ stage:"ENR" }, { version:"RH" }, { rollcall_number:32 },
+    { question:"On Agreeing to the Amendment" }, { measure_id:"118hr467" }]) {
+    for (const patch of [{ vote_context:conflict }, { raw_evidence:conflict },
+      { governed_receipt_projection:{ vote_context:conflict } }]) assert.equal(get(patch), null);
+  }
+  assert.equal(passageExcerpt(item, { ...actionSources[0], version:"ENR" }, voteSources), null);
+  assert.equal(get({}, [{ ...voteSources[0], readableUrl: c.clerk.slice(0,-1) + "2" }]), null);
 });

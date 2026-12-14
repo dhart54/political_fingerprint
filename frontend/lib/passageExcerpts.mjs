@@ -31,9 +31,12 @@ export default Object.freeze([
     "date": "2025-02-06",
     "version": "EH",
     "source": "https://www.govinfo.gov/content/pkg/BILLS-119hr27eh/html/BILLS-119hr27eh.htm",
-    "section": "§2 · Schedule I, proposed (e)(1)",
+    "section": "House text · §2 (e)(1), (3)–(4) and §7(a)",
     "paragraphs": [
-      "SEC. 2. CLASS SCHEDULING OF FENTANYL-RELATED SUBSTANCES. Section 202(c) of the Controlled Substances Act (21 U.S.C. 812(c)) is amended by adding at the end of schedule I the following: ``(e)(1) Unless specifically exempted or unless listed in another schedule, any material, compound, mixture, or preparation which contains any quantity of a fentanyl-related substance, or which contains the salts, isomers, and salts of isomers of a fentanyl-related substance whenever the existence of such salts, isomers, and salts of isomers is possible within the specific chemical designation."
+      "SEC. 2. CLASS SCHEDULING OF FENTANYL-RELATED SUBSTANCES. Section 202(c) of the Controlled Substances Act (21 U.S.C. 812(c)) is amended by adding at the end of schedule I the following: ``(e)(1) Unless specifically exempted or unless listed in another schedule, any material, compound, mixture, or preparation which contains any quantity of a fentanyl-related substance, or which contains the salts, isomers, and salts of isomers of a fentanyl-related substance whenever the existence of such salts, isomers, and salts of isomers is possible within the specific chemical designation.",
+      "``(3) A substance that satisfies the definition of the term `fentanyl-related substance' in paragraph (2) shall nonetheless not be treated as a fentanyl-related substance subject to this schedule if the substance-- ``(A) is controlled by action of the Attorney General under section 201; or ``(B) is otherwise expressly listed in a schedule other than this schedule.",
+      "``(4)(A) The Attorney General may by order publish in the Federal Register a list of substances that satisfy the definition of the term `fentanyl-related substance' in paragraph (2). ``(B) The absence of a substance from a list published under subparagraph (A) does not negate the control status of the substance under this schedule if the substance satisfies the definition of the term `fentanyl-related substance' in paragraph (2).''.",
+      "SEC. 7. APPLICABILITY; OTHER MATTERS. (a) In General.--Irrespective of the date on which the rules required by section 5 are finalized, the amendments made by this Act apply beginning as of the enactment of this Act."
     ]
   },
   {

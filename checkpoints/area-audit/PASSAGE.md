@@ -30,9 +30,24 @@ Run `python -B locators.py` here to verify the generated excerpts against both a
 | --- | --- | --- |
 | 83 | H.R. 1048 EH | §2(a), proposed §117(a)(1) including both branches |
 | 151 | H.R. 2483 EH | §103(a)(1)(B), change to §392A(a)(2)(D) |
-| 33 | H.R. 27 EH | §2, proposed Schedule I (e)(1) |
+| 33 | H.R. 27 EH | §2, proposed Schedule I (e)(1), (3)–(4) and §7(a) |
 | 23 | S. 5 ES | §2, conditions and detainer in separate extracts. House PDF pages 2 lines 13–21 and 3 lines 6–11 when that exact document is supplied. |
 
 Read excerpt expands locally. The HTML extracts preserve the evidence files' joined lines and quotation marks. The PDF extracts retain printed line numbers. A document supplied only as later context cannot activate the excerpt. The external full-document anchors are unchanged. No section identifier, text fragment, page hash or search query is generated or trusted as an anchor.
 
 The isolated browser replay checks actual quote content and viewport position after reopening each synthetic receipt at 320 and 360 px. The PDF variant is checked separately in static component rendering. External Clerk and GovInfo clicks in the journey use intercepted destinations. Live Chromium attempts for the four GovInfo bill HTML documents failed at tunnel connection, before document load. No external section or PDF landing was verified. Do not infer live navigation, member coverage or reader comprehension from this replay.
+
+## Justice qualification on Roll 33
+
+The reader question is whether omission from a published list would by itself settle coverage.
+[House-engrossed H.R. 27](https://www.govinfo.gov/content/pkg/BILLS-119hr27eh/html/BILLS-119hr27eh.htm)
+§2 would allow a list and says omission alone does not negate control for a qualifying substance.
+Paragraph (3) separately excludes control by Attorney General action under §201 and express listing
+in another schedule from this proposed treatment. The extracts omit the paragraph (2) definition.
+They cannot classify a particular substance. Section 7(a) ties applicability to enactment.
+The recorded action establishes House passage only.
+
+Run `sh independence.sh >/dev/null` and `python -B -m unittest test_material` here.
+The original comparison still uses (e)(1). Only the reader projection adds the qualifications.
+The current and prior House bills share the same §2 digest, so require the 119th measure, EH
+source, date, applicability text and Roll 33 chain. The official link opens the whole document.
