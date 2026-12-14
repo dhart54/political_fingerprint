@@ -1,5 +1,7 @@
 """Private issue review. No owner inputs or policy preference.
-python -B test_justice_draw.py OWNER [neutral-census.json justice-ids.json]
+python -B test_justice_draw.py OWNER [neutral-census.json justice-ids.json] [--capture neutral.json SHA]
+Capture is a separately authenticated stripped XML attestation. See request().
+No raw XML or vote choices are consumed. SHA alone does not prove origin.
 Without both files use custodian-certified identities only. A reviewed
 print establishes scope at its own stage. It cannot certify the vote.
 """
@@ -7,7 +9,7 @@ from collections import Counter
 from hashlib import sha256
 import json
 from pathlib import Path
-import sys
+import argparse
 import unittest
 
 import test_justice_selection as earlier
@@ -37,6 +39,40 @@ REVIEW={
    limit='Applies to appointments on or after enactment. No actual appointment, immediate removal of sitting judges or elimination of Senate confirmation inferred.')}
 
 
+# Frozen before XML inspection. Retain the original two local access failures.
+QUESTIONS={
+ RES:'Which agency rule would Congress disapprove?',
+ RESTITUTION:'Who can recover which expenses through restitution?',
+ COURTS:'Who selects D.C. judicial nominees and chief judges, and when?',
+ LAST:'What must agencies do to prevent improper payments?'}
+ADDITIONAL={
+ RES:dict(kind='cross-scope',stage='House engrossment',format='html',
+    fact='The resolution would disapprove ATF rule 2021R-08F and make that specific rule ineffective.',
+    limit='No broader repeal, enactment or actual enforcement change established.'),
+ LAST:dict(kind='excluded from offense creation',stage='House engrossment',format='html',
+    fact='Section 2 concerns federal improper-payment and antifraud training, staffing categories and administrative controls.',
+    limit='Administrative prevention does not establish a new criminal offense or a measured reduction in fraud.')}
+# SHA of retained official XML, independent of the two neutral attestations.
+# Source archive a699cb4038d3af17ccc751e3b3605e0826fb7f39, roll119_1_274.xml.
+RAW={COURTS:'d720654d7585239c2aeb99197c5acfdc00d3c5f78f2f86eeb6f407117edfce09'}
+
+
+def request(owner,k):
+    require(owner in (earlier.F,earlier.M) and k in RAW,'unbound participation request')
+    measure,date,question,_,_=PLAN[k]
+    return dict(owner=owner,id=k,measure=measure,date=date,question=question,
+                raw=RAW[k],url='https://clerk.house.gov/evs/2025/roll274.xml')
+
+
+def participation(owner,packet):
+    out=dict.fromkeys(KEYS,'unknown')
+    if packet is not None:
+        require(type(packet)==dict and packet.get('state') in earlier.review.health.STATES and
+                packet==dict(request(owner,COURTS),state=packet['state']),'wrong participation receipt')
+        out[COURTS]=packet['state']
+    return out
+
+
 def identity(k,r):
     require(tuple(r[field] for field in ('measure','date','question'))==PLAN[k][:3],'identity or stage')
 
@@ -58,23 +94,27 @@ def verify(census,ids):
     reconcile(ref,earlier.load((ids,IDS)))
 
 
-def report(owner,*paths):
+def report(owner,*paths,packet=None):
     require(owner in (earlier.F,earlier.M) and len(paths) in (0,2),'scope')
     if paths:verify(*paths)
     rows={}
     for k,(measure,date,question,version,locator) in PLAN.items():
         doc='BILLS-'+measure+version
-        proof=REVIEW.get(k)
-        info=dict(proof) if proof else dict(kind='held',needed=doc+' '+locator+' exact official wording')
-        if proof:
-            fmt=proof['format']
-            info['source']=f'https://www.govinfo.gov/content/pkg/{doc}/{fmt}/{doc}.{fmt}'
+        info=dict((REVIEW|ADDITIONAL)[k])
+        info.update(ask=QUESTIONS[k],basis='custodian HTML review' if k in ADDITIONAL else 'direct clause review',
+                    local_read='unavailable' if k in ADDITIONAL else 'reviewed')
+        fmt=info['format']
+        info['source']=f'https://www.govinfo.gov/content/pkg/{doc}/{fmt}/{doc}.{fmt}'
         rows[k]=dict(episode=measure,date=date,question=question,document=doc,
                      locator=locator,**info)
-    card=earlier.review.card(owner,'Justice',rows,{k:'unknown' for k in rows})
+    card=earlier.review.card(owner,'Justice',rows,participation(owner,packet))
     return dict(card,verification='replayed' if paths else 'custodian draw only',
                 census=sum(earlier.audit.gate.WIDTH),screen=76,not_drawn=76-len(rows),
-                clause_reviewed=list(REVIEW),no_clause_review=76-len(REVIEW),
+                clause_reviewed=list(KEYS),no_clause_review=76-len(KEYS),
+                direct_review=list(REVIEW),custodian_review=list(ADDITIONAL),
+                review_questions=[QUESTIONS[k] for k,state in card['receipt_state'].items()
+                                  if state=='substantive' and rows[k]['kind']=='core'],
+                rule='Keep each question separate. Neither high stakes nor common participation establishes relevance to another question.',
                 initiative='Separate lane, no role binding to this draw.',
                 prior_control_overlap=0)
 
@@ -84,14 +124,29 @@ class Test(unittest.TestCase):
         for o in (earlier.F,earlier.M):
             d=report(o)
             self.assertEqual(len(d['shared_question_baseline']),4)
-            self.assertEqual((d['not_drawn'],d['no_clause_review']),(72,74))
+            self.assertEqual((d['not_drawn'],d['no_clause_review']),(72,72))
             self.assertFalse(d['participation_review'])
             self.assertIsNone(d['rank'])
             for k in (RES,LAST):
-                self.assertNotIn('source',d['context'][k])
-                self.assertEqual(d['context'][k]['kind'],'held')
+                self.assertEqual(d['context'][k]['local_read'],'unavailable')
+                self.assertIn('/html/',d['context'][k]['source'])
+            self.assertEqual(d['context'][LAST]['kind'],'excluded from offense creation')
+            self.assertEqual(d['context'][RES]['kind'],'cross-scope')
             self.assertIn('118s3706es',d['context'][RESTITUTION]['source'])
             self.assertIn('119hr5125eh',d['context'][COURTS]['source'])
+
+    def test_single_owner_counterfactual(self):
+        for owner,peer in ((earlier.F,earlier.M),(earlier.M,earlier.F)):
+            r=dict(request(owner,COURTS),state='substantive')
+            d=report(owner,packet=r)
+            self.assertEqual(d['participation_review'],{'119hr5125':[COURTS]})
+            self.assertEqual(d['review_questions'],[QUESTIONS[COURTS]])
+            self.assertIsNone(d['headline'])
+            for state in ('missing','nonvoting','present_only','ambiguous'):
+                self.assertFalse(report(owner,packet=dict(r,state=state))['review_questions'])
+            for change in (dict(owner=peer),dict(id=RESTITUTION),dict(raw='0'*64),
+                           dict(measure='118hr5125'),dict(state='unsupported'),dict(extra=1)):
+                with self.assertRaises(ValueError):report(owner,packet=dict(r,**change))
 
     def test_stage(self):
         for k in KEYS:
@@ -109,4 +164,10 @@ class Test(unittest.TestCase):
 
 
 if __name__=='__main__':
-    print(json.dumps(report(sys.argv[1],*sys.argv[2:]),indent=2))
+    parser=argparse.ArgumentParser()
+    parser.add_argument('owner',choices=[earlier.F,earlier.M])
+    parser.add_argument('paths',nargs='*')
+    parser.add_argument('--capture',nargs=2)
+    args=parser.parse_args()
+    packet=earlier.load(args.capture) if args.capture else None
+    print(json.dumps(report(args.owner,*args.paths,packet=packet),indent=2))
