@@ -183,12 +183,6 @@ export default function AmendmentStageDetail({ context, row }) {
             Daily Digest · Roll 487
           </a>
         </p>
-        <details data-digest-result="">
-          <summary className="cursor-pointer font-medium">Read the Daily Digest excerpt</summary>
-          <blockquote cite={change.digestSource} className="my-2 border-l-2 border-stone-300 pl-3">
-            {change.digestResult}
-          </blockquote>
-        </details>
         <ChangeDetail change={change} />
       </>}
       {offer && (

@@ -227,7 +227,24 @@ async function check() {
             assert.ok(box.y >= 0 && box.y + box.height <= height && box.x >= 0 && box.x + box.width <= width, label);
           }
           console.log(width, height, "limit bottom", bounds.y + bounds.height);
-          const digest = panel.locator("[data-digest-result]");
+          // Only this bare, mark-free static receipt is pinned. Never include the
+          // surrounding app bundle or regenerate the digest without reviewing the HTML.
+          const matchesReceipt = html => require("node:crypto").createHash("sha256").update(html).digest("hex")
+            === "4cf5b52a1b98febd25256eec8eb0952c5bf2d1a733182835b7e7a39760f6f34f";
+          assert.ok(matchesReceipt(markup));
+          assert.ok(!matchesReceipt(markup + '<span hidden>synthetic owner</span>'));
+          assert.ok(!matchesReceipt(markup.replace(fixture.source_url, fixture.source_url + "?redirect=1")));
+          assert.deepEqual(await page.locator("article a").evaluateAll(links => links.map(link => link.href)),
+            [fixture.source_url, pin.decision.source, pin.decision.resultSource, pin.digestSource,
+              pin.source, pin.offer.source]);
+          assert.equal(await page.locator("article :is(script,form,iframe,object,embed,[src],[srcset],[ping],[download])").count(), 0);
+          assert.doesNotMatch(markup, /leg_|data-verified-role|vote-pill|M001184/);
+          const digest = page.locator("[data-digest-result]");
+          const summary = digest.locator("summary");
+          const vote = page.getByRole("link", { name:"Official vote", exact:true });
+          assert.match(await summary.ariaSnapshot(), /Read result offline · Daily Digest/);
+          const labelBox = await summary.boundingBox();
+          assert.ok(labelBox.y >= 0 && labelBox.y + labelBox.height <= (await vote.boundingBox()).y);
           const excerpt = digest.locator("blockquote");
           assert.equal(await excerpt.isVisible(), false);
           await digest.locator("summary").press("Enter");
@@ -240,15 +257,27 @@ async function check() {
           for (const bad of [{digestSource:""}, {digestSource:pin.source}, {digestResult:"Roll No. 489"}]) {
             assert.equal(display({offer_change:{...pin,...bad}}), display({offer_change:null}));
           }
-          for (const bad of [{question:"On Passage"}, {rollcall_number:488}, {bill_version:"EH"}]) {
+          await page.keyboard.press("Tab");
+          assert.equal(await vote.evaluate(el => el === document.activeElement), true);
+          for (const bad of [{question:"On Passage"}, {rollcall_number:488}, {bill_version:"EH"},
+            {source_url:null}, {source_url:"https://clerk.house.gov/Votes/2024488"},
+            {interpretation_status:"ambiguous"}, {vote_context:{interpretation_status:"insufficient_evidence"}},
+            {governed_receipt_control:{status:"noncounting_control"}}]) {
             assert.doesNotMatch(display(bad), /data-digest-result/);
           }
-        } else assert.equal(await panel.locator("[data-digest-result]").count(), 0);
+        } else assert.equal(await page.locator("[data-digest-result]").count(), 0);
         const offered = panel.locator("details").filter({hasText:"Text offered"});
         await offered.locator("summary").click();
         assert.equal(await offered.locator("blockquote").textContent(), pin.offer.text);
         assert.equal(await panel.locator("details a").first().getAttribute("href"), pin.offer.source);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        if (pin === replacement) {
+          const long = display({action_label:"Prove It Act of 2024 · Amendment No. 1 to H.R. 7198 (118th Congress)"});
+          await page.setContent('<meta name="viewport" content="width=device-width"><style>'+css.css+'</style>'+long);
+          const caveat = await page.locator("[data-replacement-limit]").boundingBox();
+          assert.ok(caveat.y >= 0 && caveat.y + caveat.height <= height);
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        }
         const fallback = display({offer_change:null});
         assert.match(fallback,/Text offered/);
         assert.doesNotMatch(fallback,/data-offer-change/);

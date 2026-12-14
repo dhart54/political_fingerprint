@@ -16,6 +16,8 @@ import {
   publicActionStatusKind,
 } from "../lib/selectedIssueExperience.mjs";
 import VerifiedRoleLine from "./VerifiedRoleLine";
+import { offerChange } from "../lib/amendmentStage.mjs";
+import roll487 from "../lib/roll487Offer.mjs";
 import AmendmentStageDetail from "./AmendmentStageDetail";
 import SemanticIcon from "./SemanticIcon";
 import OfficialContactDisclosure from "./OfficialContactDisclosure";
@@ -131,6 +133,15 @@ function ExpandedReceipt({ position, receiptContext, receiptLink, contactContext
   const sources = [...receipt.voteSources, ...receipt.actionSources.map(source => ({
     ...source, excerpt: passageExcerpt(row, source, receipt.voteSources),
   }))];
+  const digest = receipt.voteSources.length === 1
+    && roll487.voteSources.includes(receipt.voteSources[0].url)
+    && roll487.voteSources.includes(receipt.voteSources[0].readableUrl || receipt.voteSources[0].url)
+    && [row, row.raw_evidence, row.governed_receipt_projection].every(layer =>
+      [layer, layer?.vote_context].every(item => !item || (
+        item.governed_receipt_control?.status !== "noncounting_control"
+        && (item.interpretation_status == null || item.interpretation_status === "interpreted")
+      )))
+    && offerChange(receiptContext, row);
   const wholeBill = row.final_result === "Passed" && sources.some(source =>
     source.excerpt?.action === "house:119:1:23" && source.excerpt.version === "ES")
     && [row, row.raw_evidence, row.governed_receipt_projection].every(layer =>
@@ -164,7 +175,7 @@ function ExpandedReceipt({ position, receiptContext, receiptLink, contactContext
           result={result}
         />
         <ContextSection values={limitations} />
-        <SourcesSection sources={sources} />
+        <SourcesSection sources={sources} digest={digest} />
       </div>
       {wholeBill && (
         <p data-passage-scope="" className="mt-3 text-sm leading-6">
@@ -236,7 +247,7 @@ function ContextSection({ values }) {
   );
 }
 
-function SourcesSection({ sources }) {
+function SourcesSection({ sources, digest }) {
   const sourceId = useId();
   if (!sources.length) {
     return null;
@@ -247,6 +258,14 @@ function SourcesSection({ sources }) {
       <div className="mt-2 flex flex-col items-start gap-3">
         {sources.map((source, index) => (
           <div key={`${source.url}-${index}`}>
+            {index === 0 && digest?.digestResult && (
+              <details data-digest-result="" className="mb-1 text-sm leading-6">
+                <summary className="cursor-pointer font-semibold">Read result offline · Daily Digest</summary>
+                <blockquote cite={digest.digestSource} className="my-2 border-l-2 border-stone-300 pl-3">
+                  {digest.digestResult}
+                </blockquote>
+              </details>
+            )}
             <a
               aria-describedby={source.accessNote ? `${sourceId}-${index}` : undefined}
               className="source-link inline-flex items-center gap-2 text-sm"
