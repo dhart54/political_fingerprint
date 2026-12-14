@@ -19,3 +19,27 @@ The Health controls still concern successive SUPPORT renewals of the same PHSA ย
 ## Profile boundary
 
 The fixture function tests provenance routing for two artificial owners. It requires a separate trusted map keyed by owner and roll, the matching decision digest and the reviewed relationship. The map must never come from the candidate. This is a synthetic contract, with no actual owner evidence, profile comparison, voting direction, initiative or human evaluation. No native coverage is added.
+
+## Test-only reader path
+
+The narrow question is what arrest for assaulting an officer can trigger.
+S. 5 ยง2 supplies a possible route to the offense condition for a detainer.
+The independently reviewed H.R. 2494 provision limits any generalization to
+deportability. It lists conviction and admissions, not arrest alone. Its duty
+and status language stays in the local quotation for examination. This is a
+contrast between proposals, not a statutory exemption from S. 5. The verified
+H.R. 3019 inspection mandate appears separately as outside the question.
+It has no owner binding or weight in the comparison.
+
+Run from this directory with the same offline test dependencies as ASSISTANCE.md.
+
+```sh
+PYTHONPATH=../../backend python -B -m unittest test_second_episode test_custody_map test_finding_map
+cd ../../frontend
+node tests/finding-map.cjs
+```
+
+The shortcut opens the limiting receipt and focuses its scope, exact bill and
+Record links, and local text disclosure. The tests inspect link targets offline.
+A missing or ineligible second action withholds the comparison. No production
+route, member direction, individual detention or removal follows from the test.

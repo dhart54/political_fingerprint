@@ -7,7 +7,10 @@ const {chromium} = require("@playwright/test");
 
 async function check() {
   const fixtures = JSON.parse(execFileSync("python", ["-B", "../checkpoints/area-audit/test_finding_map.py"]));
-  const [pair, missing] = fixtures;
+  const custody = JSON.parse(execFileSync("python", ["-B", "../checkpoints/area-audit/test_custody_map.py"]));
+  fixtures.push(...custody);
+  const [pair, missing, contrast, unknown] = fixtures;
+  assert.equal(unknown, null);
   assert.equal(missing, null);
   assert.equal(pair.evidence.length, 2);
   const {outputFiles} = await require("esbuild").build({
@@ -50,8 +53,39 @@ async function check() {
       await page.evaluate(()=>window.selectFixture(0));
       await main.locator("h2").waitFor();
       assert.equal(await main.locator('a,[aria-expanded="true"]').count(),0);
+      await page.evaluate(()=>window.selectFixture(2));
+      await main.getByText(contrast.claim, {exact:true}).waitFor();
+      const [support, limit] = contrast.evidence;
+      assert.equal(await main.locator("article").count(), 2);
+      assert.equal(await main.getByText("H.R. 3019 §2").getAttribute("href"), contrast.outside);
+      await main.getByRole("button", {name:"Check which acts H.R. 2494 lists"}).tap();
+      const target = main.locator("#qualification");
+      await target.locator("nav").waitFor();
+      await page.waitForFunction(()=>document.activeElement.id === "qualification");
+      assert.ok((await target.innerText()).includes(limit.reason));
+      const nav = await target.locator("nav").boundingBox();
+      const scope = await target.locator("p").first().boundingBox();
+      const local = await target.locator("summary").boundingBox();
+      assert.ok(scope.y >= 0 && nav.y >= scope.y && nav.y + nav.height <= height, JSON.stringify(nav));
+      assert.ok(local.y + local.height <= height);
+      assert.ok(!contrast.evidence.some(item => item.links.some(([url]) => url === contrast.outside)));
+      for (const item of [limit, support]) {
+        const article = main.locator('[data-canonical-action-id="' + item.row.canonical_action_id + '"]');
+        if (item === support) await article.locator("button").tap();
+        await article.locator('[aria-expanded="true"]').waitFor();
+        assert.equal(await main.locator("nav").count(), 1);
+        assert.deepEqual(await main.locator("a").evaluateAll(nodes=>nodes.map(n=>n.href)),
+          [contrast.outside,...item.links.map(([url])=>url),item.row.source_url]);
+        await main.locator("summary").tap();
+        assert.equal(await main.locator("blockquote").textContent(), item.wording);
+        assert.equal(await main.locator("blockquote").getAttribute("cite"), item.links[0][0]);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+      }
+      await page.evaluate(()=>window.selectFixture(3));
+      await main.getByRole("status").waitFor();
+      assert.equal(await main.locator("a,article,h2,blockquote").count(), 0);
       assert.deepEqual(requests, []);
-      console.log(width, "two exact receipts, withheld on switch, clean return");
+      console.log(width, "support and qualification reached, outside excluded, withheld on switch");
       await page.close();
     }
   } finally { await browser.close(); }

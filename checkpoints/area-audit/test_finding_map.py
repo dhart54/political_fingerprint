@@ -22,12 +22,15 @@ def reviewed():
 
 
 def fixture(owner, keys=PAIR):
-    actions = reviewed()
-    bindings = [Binding(owner, EDITION, k, actions[k].pin(), 'fixture-' + owner + k) for k in keys]
+    return certificates(owner, keys, reviewed(), EDITION)
+
+
+def certificates(owner, keys, actions, edition):
+    bindings = [Binding(owner, edition, k, actions[k].pin(), 'fixture-' + owner + k) for k in keys]
     reviews = [Review(b.key, b.pin(), actions[b.key].question, 'direct', actions[b.key].limit)
                for b in bindings]
-    return bindings, reviews, Trust({(owner, EDITION, b.key): b.pin() for b in bindings},
-                                    {(owner, EDITION, r.key): r.pin() for r in reviews})
+    return bindings, reviews, Trust({(owner, edition, b.key): b.pin() for b in bindings},
+                                    {(owner, edition, r.key): r.pin() for r in reviews})
 
 
 def finding(owner, edition, selected, bindings, reviews, trust):
