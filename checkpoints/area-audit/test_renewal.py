@@ -62,3 +62,15 @@ class Renewal(unittest.TestCase):
             trial['print']['page5'] = [line.replace(old, new) for line in trial['print']['page5']]
             with self.subTest(change=new), self.assertRaises(ValueError):
                 locators.health_limits(pin, trial)
+
+    def test_fy26_authorization_only(self):
+        from area_audit import HERE, sha256
+        self.assertEqual(sha256((HERE/'fy26-scope.md').read_bytes()).hexdigest(),
+                         '2722b44ba17544e9d6daed05b0c6e641af24f4e9db96b9a9366476fa0494dbb9')
+        proof = r.packet()
+        result = r.compare(proof)
+        self.assertIn('Section 392A(e) of the Public Health Service Act (42 U.S.C. 280b-1(e))',
+                      proof['law']['authorization'])
+        self.assertEqual(result['fiscal_years_inclusive']['119publ44'][0], 2026)
+        self.assertEqual(set(result), {'clerk', 'locator', 'annual_authorization_usd',
+                                       'fiscal_years_inclusive'})

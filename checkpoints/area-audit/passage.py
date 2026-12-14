@@ -7,7 +7,17 @@ def load():
             read('s5-passage.json', '444a7ea689d514faf56dc65b502630dfddb9a42bf6c5acd102735e1a5fd6e682'))
 
 
+def custody_scope(es):
+    check('is inadmissible under paragraph (6)(A), (6)(C), or (7) of section 212(a); and '
+          '``(ii) is charged with, is arrested for, is convicted of, admits having committed, or admits'
+          in es['trigger'], 'two conditions')
+    check(es['detainer'].endswith('shall issue a detainer for an alien described in paragraph (1)(E) and, '
+          'if the alien is not otherwise detained by Federal, State, or local officials, '
+          "shall effectively and expeditiously take custody of the alien.''."), 'conditional custody')
+
+
 def passage(base, proof):
+    custody_scope(base['senate'])
     check(verify(base) == '202523', 'passage')
     for key, page in [('call', 17), ('delay', 24), ('question', 25), ('result', 26), ('message', 29)]:
         day, chamber = ('23', 'senate') if key == 'message' else ('22', 'house')

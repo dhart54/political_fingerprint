@@ -291,6 +291,14 @@ function SourcesSection({ sources, digest }) {
                 <summary className="cursor-pointer py-2 font-medium">
                   Read excerpt · {source.excerpt.section}
                 </summary>
+                {source.excerpt.action === "house:119:1:23" && source.excerpt.version === "ES" && (
+                  <p data-detainer-scope="" className="mb-2">
+                    Section 2 would require a detainer when both the inadmissibility and offense
+                    conditions apply. An arrest for a listed offense can satisfy the second condition
+                    without a conviction. The separate duty here to take custody applies if federal,
+                    state or local officials are not already detaining the person.
+                  </p>
+                )}
                 {source.excerpt.authorization && (
                   <p data-authorization="" className="mb-2">{source.excerpt.authorization}</p>
                 )}

@@ -71,3 +71,19 @@ Run `python -B -m unittest test_renewal test_house_passage` and `python -B locat
 From frontend run `node --test tests/passage-sources.test.mjs` and `node tests/role-phone.cjs`.
 The latter checks static layout after scrolling to the disclosure. The original comparison
 and the narrower §103(a) interpretation remain unchanged.
+
+## FY2026 funding boundary and Roll 23 fallback
+
+The bounded [FY2026 test](fy26-scope.md) has no program appropriation result.
+The [GovInfo appropriations text requested](https://www.govinfo.gov/content/pkg/PLAW-119publ75/html/PLAW-119publ75.htm)
+was unavailable for review. No account or program amount was extracted.
+The annual authorization cannot supply an appropriation, allocation, outlay or service count.
+A future match needs enacted or incorporated language tying a specific amount and year
+exclusively to PHSA §392A, not an inference from a general injury account.
+
+For the separate [Senate text before the House](https://www.govinfo.gov/content/pkg/BILLS-119s5es/html/BILLS-119s5es.htm),
+compare [House copy](https://docs.house.gov/billsthisweek/20250120/s5_es.pdf) p. 2 lines 13–21
+and p. 3 lines 6–11. Both conditions in (1)(E) are necessary. A qualifying arrest is
+one alternative for (ii). Paragraph (3) distinguishes issuing the detainer from taking
+custody if officials are not already detaining the person. This clause does not determine
+what other authorities require or what happened to any individual.

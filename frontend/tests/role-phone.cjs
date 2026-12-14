@@ -285,6 +285,7 @@ async function check() {
         assert.equal(display({vote_context:{offer_change:{...pin, wording:"changed"}}}), fallback);
       }
       await show({source_basis:[later]});
+      assert.equal(await page.locator("[data-detainer-scope]").count(), 0);
       assert.equal(await page.locator("[data-passage-scope]").count(), 0);
       for (const bad of [{final_result:undefined}, {question:"On Motion to Commit"},
         {vote_context:{stage:"ENR"}}, {vote_context:{rollcall_number:22}}, {bill_version:"ENR"}]) {
@@ -305,6 +306,14 @@ async function check() {
         const quote = details.locator("blockquote");
         assert.equal(await quote.isVisible(), true);
         assert.deepEqual(await quote.locator("p").allTextContents(), pin.paragraphs);
+        const custody = details.locator("[data-detainer-scope]");
+        assert.equal(await custody.count(), pin.roll === 23 ? 1 : 0);
+        if (pin.roll === 23) {
+          assert.match(await custody.innerText(), /both the inadmissibility and offense.*without a conviction.*not already detaining/);
+          await details.evaluate(el => el.scrollIntoView({ block: "start" }));
+          const bounds = await custody.boundingBox();
+          assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= height);
+        }
         const limit = details.locator("[data-authorization]");
         assert.equal(await limit.count(), pin.roll === 151 ? 1 : 0);
         if (pin.roll === 151) {
