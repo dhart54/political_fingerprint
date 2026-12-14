@@ -54,6 +54,7 @@ export const replacement = freeze({ ...{
   "source": "https://www.govinfo.gov/content/pkg/CREC-2024-12-05/pdf/CREC-2024-12-05-house.pdf#page=15",
   "locator": "House starting text, H6379",
   "digestSource": "https://www.govinfo.gov/content/pkg/CREC-2024-12-05/pdf/CREC-2024-12-05-dailydigest.pdf#page=4",
+  "digestResult": "Rejected: Vela\u00b4zquez amendment (No. 1 printed in part B of H. Rept. 118\u2013791) that sought to require the Office of Advocacy to train rule-writing staff at agencies on the requirements of the Regulatory Flexibility Act at least once every four years (by a recorded vote of 199 ayes to 204 noes, Roll No. 487).",
   "stageSource": "https://www.govinfo.gov/content/pkg/BILLS-118hres1602eh/html/BILLS-118hres1602eh.htm",
   "preceding": "Ms. HAGEMAN. Mr. Speaker, pursuant to House Resolution 1602, I call up the bill (H.R. 7198) to amend title 5, United States Code, to require greater transparency for Federal regulatory decisions that impact small businesses, and for other purposes, and ask for its immediate consideration in the House. The Clerk read the title of the bill. The SPEAKER pro tempore (Mr. NORMAN). Pursuant to House Resolution 1602, the amendment in the nature of a substitute recommended by the Committee on the Judiciary, printed in the bill is adopted and the bill, as amended, is considered read. The text of the bill, as amended, is as follows: H.R. 7198",
   "chronology": "ddcd0271721d202617ea4f28671a8c1fe6c4be5bef6744897d5f8a205b555921"

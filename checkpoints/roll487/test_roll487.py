@@ -30,3 +30,15 @@ class Substitute(unittest.TestCase):
                 r.verify(self.row,self.header,{**self.p,key:self.p[other]})
         with self.assertRaises(ValueError):
             r.verify(self.row,dict(self.header,roll_key='118-1:487'),self.p)
+
+    def test_digest_boundary(self):
+        excerpt = r.replacement(self.row, self.header, self.p)['digestResult']
+        self.assertIn(excerpt, self.p['digest']['text'])
+        self.assertTrue(excerpt.startswith('Rejected: '))
+        self.assertEqual(excerpt.count('Roll No.'), 1)
+        digest = self.p['digest']
+        for old, new in [('204 noes', '203 noes'), ('Rejected:', 'Agreed to:'), ('#page=4', '#page=3')]:
+            altered = {k:v.replace(old,new) for k,v in digest.items()}
+            self.assertNotEqual(altered, digest)
+            with self.assertRaises(ValueError):
+                r.replacement(self.row, self.header, dict(self.p, digest=altered))

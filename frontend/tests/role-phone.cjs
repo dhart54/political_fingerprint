@@ -227,10 +227,26 @@ async function check() {
             assert.ok(box.y >= 0 && box.y + box.height <= height && box.x >= 0 && box.x + box.width <= width, label);
           }
           console.log(width, height, "limit bottom", bounds.y + bounds.height);
-          assert.equal(display({offer_change:{...pin,digestSource:""}}), display({offer_change:null}));
-        }
-        await panel.locator("summary").click();
-        assert.equal(await panel.locator("blockquote").textContent(), pin.offer.text);
+          const digest = panel.locator("[data-digest-result]");
+          const excerpt = digest.locator("blockquote");
+          assert.equal(await excerpt.isVisible(), false);
+          await digest.locator("summary").press("Enter");
+          assert.equal(await excerpt.isVisible(), true);
+          assert.equal(await excerpt.textContent(), pin.digestResult);
+          assert.equal(await excerpt.getAttribute("cite"), pin.digestSource);
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          await digest.locator("summary").press("Space");
+          assert.equal(await excerpt.isVisible(), false);
+          for (const bad of [{digestSource:""}, {digestSource:pin.source}, {digestResult:"Roll No. 489"}]) {
+            assert.equal(display({offer_change:{...pin,...bad}}), display({offer_change:null}));
+          }
+          for (const bad of [{question:"On Passage"}, {rollcall_number:488}, {bill_version:"EH"}]) {
+            assert.doesNotMatch(display(bad), /data-digest-result/);
+          }
+        } else assert.equal(await panel.locator("[data-digest-result]").count(), 0);
+        const offered = panel.locator("details").filter({hasText:"Text offered"});
+        await offered.locator("summary").click();
+        assert.equal(await offered.locator("blockquote").textContent(), pin.offer.text);
         assert.equal(await panel.locator("details a").first().getAttribute("href"), pin.offer.source);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         const fallback = display({offer_change:null});

@@ -90,13 +90,17 @@ def replacement(row, header, p):
             and 'Not less frequently than once every 4 years' in pin['offer']['text']
             and 'Section 612 of title 5' in pin['offer']['text']
             and pin['decision']['result'] == 'rejected', 'replacement boundary')
-    require('Rejected: Vela´zquez amendment (No. 1 printed in part B of H. Rept. 118–791)' in p['digest']['text']
-            and '199 ayes to 204 noes, Roll No. 487' in p['digest']['text'], 'digest result')
     from hashlib import sha256
+    digest = p['digest']['text']
+    start = digest.index('Rejected: ')
+    excerpt = digest[start:digest.index(' Pages ', start)]
+    require(sha256(excerpt.encode()).hexdigest() ==
+            '7dcb9637e8f006435f40c4775decfcf0f1fda3a9404eb42f27209705763edcb8'
+            and excerpt.endswith('199 ayes to 204 noes, Roll No. 487).'), 'digest result')
     return dict(action=Q.key, parent=Q.measure, at=row['offered'], stage='before-offer',
                 operation='replace', version='H.Res. 1602 Judiciary substitute',
                 wording=p['base']['text'], source=p['base']['url'], locator='House starting text, H6379',
-                digestSource=p['digest']['url'],
+                digestSource=p['digest']['url'], digestResult=excerpt,
                 stageSource=p['rule']['url'], preceding=p['opening']['text'],
                 chronology=sha256(json.dumps(p,sort_keys=True).encode()).hexdigest())
 
