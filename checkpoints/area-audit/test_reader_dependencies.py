@@ -188,9 +188,9 @@ class Dependencies(unittest.TestCase):
         return report(self.edition, pin or sha256(raw).hexdigest(), raw, json.dumps(self.seen).encode())
 
     def test_public_controls(self):
-        # Frozen for the public adapter at 3698dea. No private edition is asserted.
-        self.assertEqual(self.edition, '911a573fd53e6dc60ef0d1495473d2a4c058b3a4fa1e4d0d57af0126abcf041e')
-        pin = '82bf36553c0167c6510af4d9af651ca69fd79a22775270ca20983e0dc1b0b5d2'
+        # Frozen for the public adapter with the Roll 151 disposition. No private edition is asserted.
+        self.assertEqual(self.edition, 'c249c5fa47522e19f73a8f1860b42c744822e26ed81e379a780c5271c377ac1e')
+        pin = 'eac1dddb46b4a846ab4c183e01cadf3473d5baaed5db9ba04b6373cf48f69f14'
         self.assertEqual(self.replay(pin)['counts'], dict(eligible=4, withheld=0, unknown=0))
 
     def test_limits(self):

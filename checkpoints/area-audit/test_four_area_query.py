@@ -117,6 +117,21 @@ def choice(e):
     return dict(id=e['id'],measure=MEASURES[e['parent']],date=e['date'],kind=kind)
 
 
+def passage151(e, source):
+    # The archived Clerk header stops at the question. Only the dated floor
+    # summary supplies the result. Neither the EH print nor the law can do so.
+    verified=prior.r.s.health.compare(source)
+    floor=source['floor']
+    check(digest(floor)=='a921523079a084b50d5d4f5df618a11988aff39b573221bf08f4e2c064aecd52'
+          and floor['url']=='https://repcloakroom.house.gov/floor/wednesday-june-4th-2025/'
+          and e['id']=='house:119:1:151' and verified['roll']=='2025151'
+          and e['stage']=='House' and e['date']=='2025-06-04'
+          and e['parent']==verified['measure'] and e['clerk']==source['clerk']['url']
+          and e['question']=='Vote Question: '+verified['question']
+          and e['result']==verified['outcome'], 'unbound House passage')
+    return floor
+
+
 def documents(e):
     docs={}
     key=e['id']
@@ -145,6 +160,10 @@ def documents(e):
         title='DOJ OIG release notice · title and date only'
     add(title,e['url'],' · '.join(str(e[k]) for k in ('section','page','locator','stamp') if k in e),
         e.get('excerpt',e.get('excerpts')))
+    if key=='house:119:1:151':
+        floor=passage151(e,prior.r.s.health.packet())
+        add('House Republican Cloakroom · floor result 2025-06-04',floor['url'],
+            'H R 2483 · On passage · Roll no. 151',floor['passage'])
     if 'floor' in e:
         if key=='house:119:1:23':
             f=immigration.load()[0]['floor']
@@ -175,7 +194,7 @@ def documents(e):
 
 
 # Separate pins for reader labels, exact extracts and their original URLs.
-ROUTES={'Health':'1d641e9bd3ead9a5ad859ce46276949c912a8f3ed43a8a13b787d92a06a5c7b7',
+ROUTES={'Health':'b3c52863b4790f4b210f7cec075101e0a46a3255e77333112d1f0df4b93b0314',
         'Justice':'b247b65f52b88086800f61ac7aedcf35cd9fcf74e6c66850ed46f75cab5c5186',
         'Education':'2047e14243e910e95209a55ce65e26cf6817bff953fa2357b4606ea04eaca18e',
         'Immigration':'59ec8eb3cd867886c44edc51b779680fcdbbc9b100116fd0d768be09c012c564'}
@@ -269,6 +288,39 @@ class Transfer(unittest.TestCase):
         for key,label in [(x,law),('PL119-1',es),(x,'House Clerk roll 80 · header metadata only')]:
             with self.assertRaises(ValueError):
                 read('Immigration',key,label)
+
+    def test_health_disposition(self):
+        rows=packet('Health')
+        early,late,law=rows
+        source=prior.r.s.health.packet()
+        control='Read offline excerpt · House Republican Cloakroom · floor result 2025-06-04'
+        path=('Evidence',late['id'])
+        repeated=rows+[late]
+        self.assertEqual(screen('Health',*path,rows=repeated)['open'].count(control),1)
+        self.assertEqual(audit('Health',repeated),audit('Health',rows))
+        result=screen('Health',*path,control)
+        self.assertEqual(result['excerpt'],source['floor']['passage'])
+        self.assertEqual(result['original_link_only'],source['floor']['url'])
+        self.assertFalse(result['live_opened'])
+        header=screen('Health',*path,'Read offline excerpt · House Clerk roll 151 · header metadata only')
+        self.assertEqual(header['excerpt'],source['clerk']['header'])
+        self.assertFalse(any('Passed' in line for line in header['excerpt']))
+        for other in (early,law):
+            with self.assertRaises(ValueError):
+                screen('Health','Evidence',other['id'],control)
+        for change in [dict(date=law['date']),dict(stage='enactment'),dict(result='Failed'),
+                       dict(parent=early['parent']),dict(question=early['question'])]:
+            with self.assertRaises(ValueError):
+                passage151(dict(late,**change),source)
+        floor=source['floor']
+        for bad in [dict(floor,url=law['url']),dict(floor,passage=[]),
+                    dict(floor,passage=floor['passage']*2),
+                    dict(floor,passage=[line.replace('151','152') for line in floor['passage']])]:
+            with self.assertRaises(ValueError):
+                passage151(late,dict(source,floor=bad))
+        with patch.object(prior.r.s.health,'packet',return_value=dict(source,floor=dict(floor,passage=[]))):
+            with self.assertRaises(ValueError):
+                screen('Health',*path,control)
 
     def test_archive_integrity(self):
         key='house:119:1:23'
