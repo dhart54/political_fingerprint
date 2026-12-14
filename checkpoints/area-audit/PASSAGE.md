@@ -118,3 +118,16 @@ The two pinned packets cover selected extracts with wrapped whitespace joined.
 Only statutory page and editorial note markers are removed in the deadline comparison.
 The existing comparison inventory stays frozen. The native excerpt requires the
 original House source and exact question. No profile is assigned from this test.
+
+## Later evidence in the reader
+
+The House action and original excerpt remain the anchor. Only verified subsequent events
+receive their own dates and sources. Health has a December 1 enactment and a fiscal window.
+No spending or delivery event is established. Justice has July 25 enactment, a conditional
+effective date, an on-site interval and a distinct report announcement. Neither the visit
+end nor the announcement supplies an inspection completion date.
+
+The reader uses only the pinned event fields. Conflicting source metadata with the same
+stage or URL withholds that event. It cannot add events, retime another event or change
+the House excerpt. Missing execution evidence remains unknown. The synthetic negative
+tests in `tests/passage-sources.test.mjs` and `tests/role-phone.cjs` use no individual votes.

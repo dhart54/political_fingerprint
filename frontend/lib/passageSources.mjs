@@ -127,5 +127,21 @@ export function passageExcerpt(row, source, votes) {
     const merged = { ...row, ...item };
     if (!matchesPin(merged) || !matchesPin({ ...merged, ...item.vote_context })) return null;
   }
-  return pin;
+  if (!pin.events) return pin;
+  // Supplemental metadata can withhold a pinned event but never supply a new one.
+  const references = [row, row.raw_evidence, row.governed_receipt_projection]
+    .flatMap(layer => [layer, layer?.vote_context])
+    .flatMap(layer => [layer?.source_basis, layer?.action_meaning_sources])
+    .filter(Array.isArray).flat();
+  const events = pin.events.filter(event => references.every(ref => {
+    if (!ref || typeof ref !== "object") return true;
+    if (ref.stage !== event.stage && ref.url !== event.url && ref.source_url !== event.url) return true;
+    return (ref.url ?? ref.source_url) === event.url
+      && (!ref.source_url || ref.source_url === event.url)
+      && (!ref.readableUrl || ref.readableUrl === event.url)
+      && (ref.canonical_action_id == null || ref.canonical_action_id === pin.action)
+      && ["stage", "date", "through", "facility", "agency"].every(key =>
+        !Object.hasOwn(ref, key) || ref[key] === event[key]);
+  }));
+  return Object.freeze({ ...pin, events: Object.freeze(events) });
 }

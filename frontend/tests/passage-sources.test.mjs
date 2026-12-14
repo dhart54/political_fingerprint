@@ -168,3 +168,34 @@ test("oversight inspection evidence requires exact amended suspension and its Ho
     {raw_evidence:{measure_id:"119hr3019"}}, {source_basis:[bound.law]}, {source_basis:[bound.report]},
     {source_basis:[controls[2].text]}, {interpretation_status:"ambiguous"}]) assert.equal(excerpt(bad), null);
 });
+
+test("only a corroborated later event survives an agency, stage, date or source conflict", async () => {
+  const { inspectionRow } = await import("./role-fixtures.mjs");
+  const get = (item, ref) => {
+    const { actionSources, voteSources } = buildPublicReceipt(item);
+    const row = ref ? {...item, raw_evidence:{vote_context:{source_basis:[ref]}}} : item;
+    return passageExcerpt(row, actionSources[0], voteSources);
+  };
+  const justice = get(inspectionRow);
+  const [law, visit, release] = justice.events;
+  assert.deepEqual(justice.events.map(e => [e.stage, e.date, e.through]), [
+    ["enactment","2024-07-25",undefined], ["visit","2025-06-02","2025-06-05"],
+    ["release","2026-05-21",undefined]]);
+  assert.ok(justice.events.every(Object.isFrozen));
+  for (const [target, patch] of [[visit,{agency:"BOP"}], [visit,{facility:"Berlin"}],
+    [visit,{through:release.date}], [release,{date:"2025-05-21"}],
+    [release,{canonical_action_id:"house:118:2:221"}], [release,{stage:"completion"}],
+    [law,{date:justice.date}], [law,{url:justice.source}]]) {
+    const partial = get(inspectionRow, {...target, ...patch});
+    assert.deepEqual(partial.events, justice.events.filter(event => event !== target));
+    assert.deepEqual(partial.paragraphs, justice.paragraphs);
+  }
+  const item = fixture(controls[1]);
+  const health = get(item);
+  assert.deepEqual(health.events.map(e => [e.stage,e.date]), [["enactment","2025-12-01"]]);
+  assert.equal(health.events[0].url, read("renewal.json").law.url);
+  const conflict = get(item, law);
+  assert.deepEqual(conflict.events, []);
+  assert.equal(conflict.authorization, health.authorization);
+  assert.deepEqual(get(item, visit).events, health.events);
+});

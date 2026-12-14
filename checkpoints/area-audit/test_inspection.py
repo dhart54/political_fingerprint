@@ -26,3 +26,18 @@ class Inspection(unittest.TestCase):
             p['agency'][field] = p['agency'][field].replace(old, new)
             with self.subTest(field=field), self.assertRaises(ValueError):
                 o.inspection(p)
+
+    def test_separate_clocks(self):
+        import locators
+        rows = {p['roll']: p for p in locators.reader_entries()}
+        for roll, expected in [(151, [('enactment', '2025-12-01')]),
+                               (220, [('enactment', '2024-07-25'), ('visit', '2025-06-02'),
+                                      ('release', '2026-05-21')])]:
+            row = rows[roll]
+            self.assertEqual([(e['stage'], e['date']) for e in row['events']], expected)
+            self.assertTrue(all(e['url'] != row['source'] for e in row['events']))
+            for bad in [dict(version='ENR'), dict(source=rows[33]['source']), dict(date='2025-05-21')]:
+                with self.assertRaises(ValueError):
+                    locators.later_events({**row, **bad})
+        self.assertNotIn('events', rows[33])
+        self.assertEqual(rows[220]['events'][1]['through'], '2025-06-05')

@@ -295,16 +295,24 @@ async function check() {
       for (const pin of pinsBySource) {
         if (pin.roll === 220) {
           const { inspectionRow } = require("./role-fixtures.mjs");
+          const held = render(Receipt, {...props, row:{...inspectionRow, raw_evidence:{
+            source_basis:[{url:pin.release, date:"2025-05-21"}],
+          }}});
+          assert.doesNotMatch(held, /data-event="release"|2026-05-21|released May/);
+          assert.match(held, /data-event="visit"/);
+          assert.match(held, /data-event="enactment"/);
           const markup = render(Receipt, {...props, row:inspectionRow});
           await page.setContent('<meta name="viewport" content="width=device-width"><style>'+css.css+'</style>'+markup);
           const panel = page.locator("[data-passage]");
           await panel.locator("summary").click();
           await panel.evaluate(el => el.scrollIntoView({block:"start"}));
-          const detail = panel.locator("[data-inspection]");
-          assert.match(await detail.innerText(), /90 days.*funding[\s\S]*six months from completion[\s\S]*60 days from report issuance[\s\S]*USP Canaan[\s\S]*cannot establish deadline compliance/);
+          const detail = panel.locator("[data-follow-up]");
+          assert.match(await detail.innerText(), /six months from completion[\s\S]*60 days from report issuance[\s\S]*90 days.*funding[\s\S]*USP Canaan[\s\S]*cannot establish deadline compliance/);
           assert.deepEqual(await panel.locator("blockquote p").allTextContents(), pin.paragraphs);
           assert.deepEqual(await page.locator('a[target="_blank"]').evaluateAll(nodes => nodes.map(n => n.href)),
             [inspectionRow.source_url, pin.source, pin.law, pin.report, pin.release]);
+          assert.deepEqual(await detail.locator("time").evaluateAll(nodes => nodes.map(el => el.dateTime)),
+            ["2024-07-25", "2025-06-02", "2025-06-05", "2026-05-21"]);
           const box = await detail.boundingBox();
           assert.ok(box.y >= 0 && box.y + box.height <= height, JSON.stringify(box));
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
@@ -313,7 +321,7 @@ async function check() {
         }
         const c = controls.find(item => item.roll === pin.roll);
         const patch = { ...project(owner, c, pins(owner, c)), source_basis: [pin.source] };
-        assert.deepEqual(await show(patch), [c.clerk, pin.source]);
+        assert.deepEqual(await show(patch), [c.clerk, pin.source, ...(pin.events || []).map(e => e.url)]);
         const scopeLine = page.locator("[data-passage-scope]");
         assert.equal(await scopeLine.count(), pin.roll === 23 ? 1 : 0);
         if (pin.roll === 23) assert.match(await scopeLine.innerText(), /passed S. 5 as a whole/);
@@ -336,12 +344,17 @@ async function check() {
         assert.equal(await limit.count(), pin.roll === 151 ? 1 : 0);
         if (pin.roll === 151) {
           assert.equal(await limit.innerText(), pin.authorization);
+          assert.equal(await details.locator("[data-event]").count(), 1);
+          const enacted = details.locator('[data-event="enactment"]');
+          assert.equal(await enacted.locator("time").getAttribute("datetime"), "2025-12-01");
+          assert.match(await enacted.innerText(), /Public Law 119-44.*FY2026–30/);
           assert.match(pin.authorization, /would authorize .505,579,000 each fiscal year from 2026 through 2030/);
           assert.match(pin.authorization, /does not show whether Congress appropriated funds/);
           // Static markup has no React onToggle. Check fit at its target scroll position.
           await details.evaluate(el => el.scrollIntoView({ block: "start" }));
           const bounds = await limit.boundingBox();
-          assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= height, JSON.stringify(bounds));
+          const last = await enacted.boundingBox();
+          assert.ok(bounds.y >= 0 && last.y + last.height <= height);
         }
         const box = await quote.boundingBox();
         assert.ok(box.x >= 0 && box.x + box.width <= width);

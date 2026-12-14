@@ -299,23 +299,26 @@ function SourcesSection({ sources, digest }) {
                     state or local officials are not already detaining the person.
                   </p>
                 )}
-                {source.excerpt.action === "house:118:2:220" && (
-                  <div data-inspection="" className="mb-3 space-y-2">
-                    <p><a className="source-link" href={source.excerpt.law} target="_blank" rel="noreferrer">Public Law 118-71</a>{" "}
-                      takes effect 90 days after specific funding becomes available to DOJ and its inspector general.
-                      Higher-risk facilities get more frequent inspections.</p>
-                    <p>The inspector general has six months from completion of an inspection or qualifying group
-                      to submit the final report. The Bureau of Prisons has 60 days from report issuance to
-                      respond with a corrective plan.</p>
-                    <p><strong>One documented inspection</strong>{" "}DOJ’s inspector general inspected USP Canaan
-                      on June 2–5, 2025. The <a className="source-link" href={source.excerpt.report}
-                      target="_blank" rel="noreferrer">inspection report</a> was{" "}
-                      <a className="source-link" href={source.excerpt.release} target="_blank" rel="noreferrer">released May 21, 2026</a>.
-                      These dates alone cannot establish deadline compliance.</p>
-                  </div>
-                )}
                 {source.excerpt.authorization && (
                   <p data-authorization="" className="mb-2">{source.excerpt.authorization}</p>
+                )}
+                {source.excerpt.events && (
+                  <div data-follow-up="" className="mb-3 space-y-2">
+                    {source.excerpt.action === "house:118:2:220" && (
+                      <p>The House bill called for more frequent inspections at higher-risk facilities.
+                        It gave the inspector general six months from completion of an inspection or qualifying
+                        group to submit the final report and the Bureau of Prisons 60 days from report issuance
+                        to respond with a corrective plan.</p>
+                    )}
+                    {source.excerpt.events.map(event => (
+                      <p key={event.stage} data-event={event.stage}>
+                        <a className="source-link" href={event.url} target="_blank" rel="noreferrer">{event.label}</a>
+                        {" · "}<time dateTime={event.date}>{formatDate(event.date)}</time>
+                        {event.through && <> to <time dateTime={event.through}>{formatDate(event.through)}</time></>}
+                        {". "}{event.detail}
+                      </p>
+                    ))}
+                  </div>
                 )}
                 <blockquote className="space-y-2 border-l-2 border-stone-300 pl-2">
                   {source.excerpt.paragraphs.map((text, i) => (

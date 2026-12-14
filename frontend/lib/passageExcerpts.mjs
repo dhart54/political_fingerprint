@@ -24,7 +24,16 @@ export default Object.freeze([
       "(a) In General.--Section 392A of the Public Health Service Act (42 U.S.C. 280b-1) is amended-- (1) in subsection (a)(2)-- (A) in subparagraph (C), by inserting ``and associated risks'' before the period at the end; and (B) in subparagraph (D), by striking ``opioids'' and inserting ``substances causing overdose''; and",
       "(c) Authorization of Appropriations.--Section 392A(e) of the Public Health Service Act (42 U.S.C. 280b-1(e)) is amended by striking ``$496,000,000 for each of fiscal years 2019 through 2023'' and inserting ``$505,579,000 for each of fiscal years 2026 through 2030''."
     ],
-    "authorization": "For overdose prevention, §103(c) would authorize $505,579,000 each fiscal year from 2026 through 2030. This clause alone does not show whether Congress appropriated funds, agencies spent them or people received services."
+    "authorization": "For overdose prevention, §103(c) would authorize $505,579,000 each fiscal year from 2026 through 2030. This clause alone does not show whether Congress appropriated funds, agencies spent them or people received services.",
+    "events": [
+      {
+        "stage": "enactment",
+        "date": "2025-12-01",
+        "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ44/html/PLAW-119publ44.htm",
+        "label": "Public Law 119-44",
+        "detail": "Section 103(c) kept that annual authorization for FY2026–30."
+      }
+    ]
   },
   {
     "action": "house:119:1:33",
@@ -86,9 +95,38 @@ export default Object.freeze([
     ],
     "law": "https://www.govinfo.gov/content/pkg/PLAW-118publ71/html/PLAW-118publ71.htm",
     "report": "https://oig.justice.gov/sites/default/files/reports/26-055.pdf",
-    "release": "https://oig.justice.gov/news/doj-oig-releases-inspection-bops-united-states-penitentiary-canaan"
+    "release": "https://oig.justice.gov/news/doj-oig-releases-inspection-bops-united-states-penitentiary-canaan",
+    "events": [
+      {
+        "stage": "enactment",
+        "date": "2024-07-25",
+        "url": "https://www.govinfo.gov/content/pkg/PLAW-118publ71/html/PLAW-118publ71.htm",
+        "label": "Public Law 118-71",
+        "detail": "The act takes effect 90 days after specific funding becomes available to DOJ and its inspector general. The effective date is unverified."
+      },
+      {
+        "stage": "visit",
+        "date": "2025-06-02",
+        "through": "2025-06-05",
+        "url": "https://oig.justice.gov/sites/default/files/reports/26-055.pdf",
+        "agency": "DOJ OIG",
+        "facility": "USP Canaan",
+        "label": "On-site inspection",
+        "detail": "DOJ’s inspector general inspected USP Canaan. The statutory completion date is unverified."
+      },
+      {
+        "stage": "release",
+        "date": "2026-05-21",
+        "url": "https://oig.justice.gov/news/doj-oig-releases-inspection-bops-united-states-penitentiary-canaan",
+        "agency": "DOJ OIG",
+        "facility": "USP Canaan",
+        "label": "Report release",
+        "detail": "DOJ announced the Canaan report. This date cannot establish deadline compliance."
+      }
+    ]
   }
 ].map(pin => {
+  if (pin.events) { pin.events.forEach(Object.freeze); Object.freeze(pin.events); }
   Object.freeze(pin.paragraphs);
   return Object.freeze(pin);
 }));
