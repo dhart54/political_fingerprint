@@ -108,9 +108,12 @@ def unique(rows, key):
 
 def admit(owner, edition, bindings, reviews, trust):
     """Single owner partition only. Variant details never contribute extra units."""
+    return _admit_catalog(catalog(), owner, edition, bindings, reviews, trust)
+
+
+def _admit_catalog(actions, owner, edition, bindings, reviews, trust):
     if owner not in OWNERS or type(edition) is not str or not edition.strip():
         raise ValueError('fixture scope')
-    actions = catalog()
     for rows, kind in ((bindings, Binding), (reviews, Review)):
         if type(rows) not in (tuple, list) or any(
                 type(x) is not kind or any(type(v) is not str for v in asdict(x).values())
