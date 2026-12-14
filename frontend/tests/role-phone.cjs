@@ -232,6 +232,7 @@ async function check() {
           const matchesReceipt = html => require("node:crypto").createHash("sha256").update(html).digest("hex")
             === "4cf5b52a1b98febd25256eec8eb0952c5bf2d1a733182835b7e7a39760f6f34f";
           assert.ok(matchesReceipt(markup));
+          await require("./standalone-receipt.cjs")(browser, page, width, height);
           assert.ok(!matchesReceipt(markup + '<span hidden>synthetic owner</span>'));
           assert.ok(!matchesReceipt(markup.replace(fixture.source_url, fixture.source_url + "?redirect=1")));
           assert.deepEqual(await page.locator("article a").evaluateAll(links => links.map(link => link.href)),
