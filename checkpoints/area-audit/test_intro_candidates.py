@@ -1,5 +1,9 @@
 """Offline, alongside test_catalog_union.py at 71164431. No private inputs in repo.
 python -B test_intro_candidates.py private.json SHA256 OWNER
+Append --source-fragment to emit only a private native details element. Mount
+once under the matching owner in the existing local source module after
+checking data-ih-owner. Never include both routes in one host. A failed run
+emits no fragment. No permission to deploy, rank or edit existing readers.
 Independently pin a private manifest with these three keys:
 {"catalog":{"file":"ten.json","sha256":"..."},"status":[],"prints":[]}
 catalog refers to the previous unchanged ten-page manifest (including its
@@ -14,7 +18,7 @@ No title, party, directions, outcomes, editorial selection or live access.
 """
 import json, sys, unittest, re
 from datetime import date
-from html import unescape
+from html import unescape, escape
 from pathlib import Path
 from hashlib import sha256
 from xml.etree import ElementTree as ET
@@ -69,7 +73,7 @@ def body(raw,key,owner,stamp):
     return sha256(ET.tostring(text,encoding='utf-8')).hexdigest()
 
 
-def introduced(raw,key,owner,fact):
+def introduced(raw,key,owner,fact,texts=None):
     """Caller has verified the complete raw print pin and independent status."""
     need(key in CYCLES[owner] and fact.get('owner')==owner and fact.get('key')==key
          and fact.get('role')=='primary sponsor' and fact.get('stage')=='House introduction'
@@ -103,6 +107,7 @@ def introduced(raw,key,owner,fact):
     need(re.match(r'SECTION 1\.',terms) and len(terms)>20
          and (not terms.upper().startswith('SECTION 1. SHORT TITLE.')
               or re.search(r'\bSEC\. 2\.',terms)),'operative sections')
+    if texts is not None: texts[key]=terms
     return 'GovInfo IH HTML',sha256(terms.encode('utf-8')).hexdigest()
 
 
@@ -117,7 +122,7 @@ def compare(owner,rows):
     return 'identical parsed IH body: group repeated wording, retain both introduction dates and check legal context'
 
 
-def run(path,pin,owner):
+def run(path,pin,owner,texts=None):
     need(owner in NOMINEES,'owner')
     catalog.load(Path(catalog.__file__),'c4ceac03f3d5aa4712c50d646e80f7f6b1fd67fde49688f19927b404465f1af6')
     m=json.loads(catalog.load(path,pin))
@@ -150,7 +155,7 @@ def run(path,pin,owner):
                     need(k not in prior or prior[k]==e['sha256'],'competing status edition')
                     r['fact']=role(owner,r,raw)
                 elif 'fact' in r:
-                    r['format'],r['body_sha256']=introduced(raw,k,owner,r['fact'])
+                    r['format'],r['body_sha256']=introduced(raw,k,owner,r['fact'],texts)
                     r['print_sha256']=e['sha256']
             except (ValueError,ET.ParseError,AttributeError,TypeError) as err:
                 reason=str(err)
@@ -163,18 +168,74 @@ def run(path,pin,owner):
                 boundary='Nominated discovery only. Issue relevance and persistence unadjudicated.')
 
 
+# Independently supplied normalized IH digests. Raw pins stay in the private manifest.
+BODY_PINS={
+    '118hr9253':'2b61c6602a53b65a0819a46f6c592cc71b97f2826a75f4e3ff93cec850ba6db8',
+    '119hr5622':'ceb450dda5017059523f5b08b8223e4cee564874670c7000f0304ceca3fa77bb',
+    '118hr6824':'2ab3352c766c63adc29d026b040ad21f6cbd2a906ed185f01be69bc2b55716d9',
+    '119hr2267':'2ab3352c766c63adc29d026b040ad21f6cbd2a906ed185f01be69bc2b55716d9',
+}
+
+
+def fragment(path,pin,owner):
+    """One private, owner-scoped native disclosure. No HTML shell or script."""
+    texts={}
+    report=run(path,pin,owner,texts)
+    keys=CYCLES[owner]
+    need(set(texts)==set(keys),'both pinned IH HTML bodies required')
+    pair=[]
+    for k in keys:
+        row,=[r for r in report['slots'] if r.get('key')==k]
+        fact=row['fact']
+        need(row.get('format')=='GovInfo IH HTML' and not row.get('held')
+             and fact['owner']==owner and fact['key']==k and fact['role']=='primary sponsor'
+             and fact['day']==row['index_date'] and fact['stage']=='House introduction'
+             and row['body_sha256']==BODY_PINS[k]==sha256(texts[k].encode()).hexdigest(),
+             'uncertified introduction')
+        pair.append(fact)
+    need(pair[0]['day']<pair[1]['day'],'chronology')
+    same=texts[keys[0]]==texts[keys[1]]
+    if same:
+        summary='The introduced wording is identical after spacing and line breaks are normalized. These are two introductions of the same wording.'
+    else:
+        summary=('The introduced wording changed. The fiscal window moved from 2025–2030 to 2026–2031. '
+                 'The NIST provision changed “this Act” to “this subsection”.')
+    name={F:'Valerie Foushee',M:'Thomas Massie'}[owner]
+    parts=[f'<details data-ih-owner="{owner}" style="overflow-wrap:anywhere"><summary>Compare two House introductions</summary>',
+           f'<p>{name} was the primary sponsor at both introductions. {summary}</p>',
+           '<p>Only the introduced versions are compared. Later versions can differ. These records do not establish how anyone voted, enactment or implementation.</p>']
+    for k,fact in zip(keys,pair):
+        number=k[5:]
+        package='BILLS-'+k+'ih'
+        url=f'https://www.govinfo.gov/content/pkg/{package}/html/{package}.htm'
+        label=f'{k[:3]}th Congress · H.R. {number} · {fact["day"]}'
+        # Keep evidence available offline. Highlight only substrings of verified
+        # normalized text. Never splice a later print or supplied narrative into it.
+        text=escape(texts[k])
+        if not same:
+            text=re.sub(r'\b(?:2025|2026|2030|2031|this Act|this subsection)\b',
+                        lambda m:'<mark>'+m[0]+'</mark>',text)
+        parts.extend([f'<p><strong>{label}</strong></p>',
+            f'<details name="ih-{owner}"><summary>Read H.R. {number} offline</summary>',
+            f'<p>GovInfo · BILLSTATUS-{k} · sponsor and introduction date</p>',
+            f'<p>Bioguide {owner} · {fact["day"]}</p>',
+            f'<p>{package} · House introduction · sections after the enacting clause, spacing normalized</p>',
+            f'<a href="{url}" target="_blank" rel="noopener noreferrer">Open original print online</a>',
+            f'<blockquote>{text}</blockquote></details>'])
+    return ''.join(parts)+'</details>'
+
+
 class Tests(unittest.TestCase):
-    def test_html(self):
-        # Synthetic fragments exercise the observed envelope and changed terms only.
-        def fixture(owner,n,terms):
-            key=CYCLES[owner][n]
-            year=('2024','2025')[n]
-            stamp=year+'-02-01'
-            slot=dict(key=key,index_date=stamp)
-            status=f'<billStatus><bill><congress>{key[:3]}</congress><type>HR</type><number>{key[5:]}</number><introducedDate>{stamp}</introducedDate><sponsors><item><bioguideId>{owner}</bioguideId></item></sponsors></bill></billStatus>'.encode()
-            fact=role(owner,slot,status)
-            label='Mrs. Foushee' if owner==F else 'Mr. Massie'
-            raw=f"""<html><body><pre>
+    @staticmethod
+    def fixture(owner,n,terms):
+        key=CYCLES[owner][n]
+        year=('2024','2025')[n]
+        stamp=year+'-02-01'
+        slot=dict(key=key,index_date=stamp)
+        status=f'<billStatus><bill><congress>{key[:3]}</congress><type>HR</type><number>{key[5:]}</number><introducedDate>{stamp}</introducedDate><sponsors><item><bioguideId>{owner}</bioguideId></item></sponsors></bill></billStatus>'.encode()
+        fact=role(owner,slot,status)
+        label='Mrs. Foushee' if owner==F else 'Mr. Massie'
+        raw=f"""<html><body><pre>
 [Congressional Bills {key[:3]}th Congress]
 [From the U.S. Government Publishing Office]
 [H.R. {key[5:]} Introduced in House (IH)]
@@ -191,8 +252,11 @@ SEC. 2. TERMS.
 {terms}
 &lt;all&gt;
 </pre></body></html>""".encode()
-            fmt,h=introduced(raw,key,owner,fact)
-            return dict(key=key,fact=fact,format=fmt,body_sha256=h),raw,status
+        fmt,h=introduced(raw,key,owner,fact)
+        return dict(key=key,fact=fact,format=fmt,body_sha256=h),raw,status
+
+    def test_html(self):
+        fixture=self.fixture
         terms='Fiscal years 2025 through 2030. Nothing in this Act.'
         rows=[fixture(M,n,t)[0] for n,t in enumerate((terms,terms.replace(' ', '  \r\n')))]
         self.assertTrue(compare(M,rows).startswith('identical'))
@@ -209,6 +273,79 @@ SEC. 2. TERMS.
                 introduced(invalid,old['key'],F,old['fact'])
         for change in (dict(owner=M),dict(status_sha256=''),dict(key=CYCLES[F][1])):
             self.assertRaises(ValueError,introduced,raw,old['key'],F,dict(old['fact'],**change))
+
+    def test_phone_fragment(self):
+        # Synthetic input bytes only. Real independently certified hashes must
+        # refuse these prints before isolated layout tests substitute test pins.
+        from unittest.mock import patch
+        from tempfile import TemporaryDirectory
+        from playwright.sync_api import sync_playwright
+        import shutil
+        import test_initiative_reader as native
+        with TemporaryDirectory() as tmp, sync_playwright() as pw:
+            root=Path(tmp)
+            def entry(key,filename,data):
+                (root/filename).write_bytes(data)
+                return dict(file=filename,key=key,sha256=sha256(data).hexdigest())
+            browser=pw.chromium.launch(executable_path=shutil.which('chromium'))
+            for owner in (F,M):
+                m=dict(catalog=entry('test','ten',b'test'),status=[],prints=[])
+                report=dict(reference_counts_match=True,intersection=[],within_lane_extra_rows=0,review=[])
+                pins={}
+                for n,k in enumerate(CYCLES[owner]):
+                    terms='Fiscal years 2025 through 2030. Nothing in this Act.'
+                    if n and owner==F: terms='Fiscal years 2026 through 2031. Nothing in this subsection.'
+                    row,html,xml=self.fixture(owner,n,terms)
+                    pins[k]=row['body_sha256']
+                    report['review'].append(dict(measure=k,index_rows=[[S,row['fact']['day'],'sample',1]],
+                                                 role='unknown',status_sha256=None))
+                    m['status'].append(entry(k,k+'.xml',xml))
+                    m['prints'].append(entry(k,k+'.htm',html))
+                def prepare():
+                    meta=entry('test','spec',json.dumps(m).encode())
+                    return (root/'spec',meta['sha256'],owner)
+                with patch.object(catalog,'replay',return_value={F:report,M:report}):
+                    self.assertRaises(ValueError,fragment,*prepare())
+                    with patch.dict(BODY_PINS,pins):
+                        args=prepare()
+                        content=fragment(*args)
+                        self.assertRaises(ValueError,fragment,args[0],'0'*64,owner)
+                        self.assertRaises(ValueError,fragment,args[0],args[1],M if owner==F else F)
+                        m['prints'].pop()
+                        self.assertRaises(ValueError,fragment,*prepare())
+                original=native.render(owner)
+                for width in (320,360,390):
+                    page=browser.new_page(offline=True,has_touch=True,viewport=dict(width=width,height=780))
+                    calls=[]
+                    page.on('request',lambda r:calls.append(r.url))
+                    page.set_content(original)
+                    before=page.locator('main').inner_html()
+                    page.locator('main').evaluate("(node,html)=>node.insertAdjacentHTML('beforeend',html)",content)
+                    box=page.locator('[data-ih-owner]')
+                    self.assertEqual(box.get_attribute('data-ih-owner'),owner)
+                    self.assertNotIn(native.NAMES[M if owner==F else F],box.text_content())
+                    self.assertFalse(box.locator('blockquote').first.is_visible())
+                    box.locator('summary').first.tap()
+                    self.assertIn('wording changed' if owner==F else 'wording is identical',box.inner_text())
+                    self.assertIn('Later versions can differ',box.inner_text())
+                    for n,k in enumerate(CYCLES[owner]):
+                        d=box.locator('details').nth(n)
+                        button=d.locator('summary')
+                        if n:
+                            button.focus()
+                            page.keyboard.press('Enter')
+                        else:
+                            button.tap()
+                        self.assertEqual(box.locator('details[open]').count(),1)
+                        self.assertIn(report['review'][n]['index_rows'][0][1],d.inner_text())
+                        self.assertEqual(sha256(d.locator('blockquote').text_content().encode()).hexdigest(),pins[k])
+                        self.assertTrue(d.locator('a').get_attribute('href').endswith('BILLS-'+k+'ih.htm'))
+                        self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+                    box.evaluate('el=>el.remove()')
+                    self.assertEqual(before,page.locator('main').inner_html())
+                    self.assertFalse(calls)
+                    page.close()
+            browser.close()
 
     def test_selection(self):
         def hit(k): return dict(measure=k,index_rows=[[S,'2025-01-10','page',1]],role='unknown')
@@ -239,5 +376,6 @@ SEC. 2. TERMS.
 
 
 if __name__=='__main__':
-    need(len(sys.argv)==4,'manifest, digest, owner')
-    print(json.dumps(run(Path(sys.argv[1]),sys.argv[2],sys.argv[3]),indent=2))
+    need(len(sys.argv)==4 or (len(sys.argv)==5 and sys.argv[4]=='--source-fragment'),'manifest, digest, owner')
+    args=Path(sys.argv[1]),sys.argv[2],sys.argv[3]
+    print(fragment(*args) if len(sys.argv)==5 else json.dumps(run(*args),indent=2))
