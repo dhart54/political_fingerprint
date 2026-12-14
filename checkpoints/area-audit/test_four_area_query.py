@@ -2,17 +2,18 @@
 python -B test_four_area_query.py Education
 Append each selected control as a quoted argument. Start over to switch areas.
 Use --audit without controls only for operators. No network or owner data.
-Replay: python -B test_four_area_query.py AREA [Evidence [ID ["Read archived source"]]]
+Replay: python -B test_four_area_query.py AREA [Evidence [ID ["exact control from detail"]]]
 Continue with "Other records" to return to the list. Never substitute an unavailable
 record. Test with python -B -m unittest test_four_area_query test_episode_query
 test_renewal test_inspection test_suspension test_house_passage test_passage
 (as one command). A missing stage withholds that bounded area. Other areas remain
-independent. Pins cover canonical event JSON, not whole official documents.
+independent. Pins cover events and document selections, not whole official documents.
 """
 import argparse
 from hashlib import sha256
 import json
 import unittest
+from unittest.mock import patch
 from area_audit import check
 import house_passage as hp
 import passage as immigration
@@ -93,26 +94,123 @@ def audit(area,rows=None):
                 implementation_evidence='Canaan visit and release only' if area=='Justice' else 'unverified')
 
 
+MEASURES={'119hr1048':'H.R. 1048','119s5':'S. 5','118hr4531':'H.R. 4531',
+          '119hr2483':'H.R. 2483','118hr3019':'H.R. 3019'}
+HEADERS={
+    'house:119:1:80':lambda:hp.load()['83']['rejected']['clerk'],
+    'house:119:1:83':lambda:hp.load()['83']['clerk'],
+    'house:119:1:23':lambda:immigration.load()[0]['clerk'],
+    'house:118:1:715':lambda:prior.r.packet()['clerk'],
+    'house:119:1:151':lambda:prior.r.s.health.packet()['clerk'],
+    'house:118:2:220':lambda:prior.o.packet()['clerk'],
+}
+
+
+def choice(e):
+    if e['stage']=='House':
+        kind='House roll '+e['id'].split(':')[-1]+' · '+e['question'].removeprefix('Vote Question: ')
+        if 'offered' in e:
+            kind+=' · Amendment 4'
+    else:
+        kind={'enactment':'Enacted public law','site_visit':'DOJ OIG site visit began',
+              'release':'DOJ OIG release notice'}[e['stage']]
+    return dict(id=e['id'],measure=MEASURES[e['parent']],date=e['date'],kind=kind)
+
+
+def documents(e):
+    docs={}
+    key=e['id']
+
+    def add(label,url,locator,body):
+        control='Read offline excerpt · '+label
+        check(label.strip() and body and locator and url.startswith('https://')
+              and control not in docs,'missing or ambiguous document')
+        docs[control]=dict(document=label,original_link_only=url,locator=locator,excerpt=body)
+
+    if e['stage']=='House':
+        c=HEADERS[key]()
+        number=key.split(':')[-1]
+        check(c['url']==e['clerk'] and len(c['header'])>=3
+              and c['header'][2].removeprefix('Vote Question: ')==e['question'].removeprefix('Vote Question: ')
+              and 'Roll Call '+number+' |' in c['header'][0],'wrong Clerk reference')
+        add('House Clerk roll '+number+' · header metadata only',c['url'],'Roll '+number,c['header'])
+        title={'ES':'Senate-engrossed text (ES) before the House',
+               'EH':'House-engrossed text (EH) after passage',
+               'offered':'House Record · amendment offered '+e.get('offered','')}[e['version']]
+    elif e['stage']=='enactment':
+        title='Enacted law · Public Law '+key[2:]
+    elif e['stage']=='site_visit':
+        title='DOJ OIG inspection report 26-055 · May 2026'
+    else:
+        title='DOJ OIG release notice · title and date only'
+    add(title,e['url'],' · '.join(str(e[k]) for k in ('section','page','locator','stamp') if k in e),
+        e.get('excerpt',e.get('excerpts')))
+    if 'floor' in e:
+        if key=='house:119:1:23':
+            f=immigration.load()[0]['floor']
+            label='House floor copy · Senate-engrossed S. 5 (ES)'
+            body={k:f[k] for k in ('page2','page3')}
+        elif key=='house:118:1:715':
+            f=prior.r.s.read('suspension.json',prior.r.s.PACKET)['print']
+            label='House suspension print · amendment in the nature of a substitute'
+            body=f['page4'][17:23]
+        else:
+            check(key=='house:119:1:151','unbound print')
+            f=prior.r.packet()['print']
+            label='House floor text · Rules Committee Print 119-4'
+            body=f['page5']
+        check(e['floor']==f['url'],'wrong floor copy')
+        add(label,f['url'],e.get('lines','pp. 2–3'),body)
+    for field,label in [('disposition','House Record · disposition 2025-03-27'),
+                        ('passage_record','Senate Record · House message 2025-01-23'),
+                        ('rule','House rule · H.Res. 242 (EH)'),
+                        ('substitute','House Record · substitute 2025-03-25')]:
+        if field in e:
+            d=e[field]
+            if isinstance(d,str):
+                d=hp.load()['83'][field]
+                check(d['url']==e[field],'wrong supporting text')
+            add(label,d['url'],d['url'].split('/')[-1],d['text'])
+    return docs
+
+
+# Separate pins for reader labels, exact extracts and their original URLs.
+ROUTES={'Health':'1d641e9bd3ead9a5ad859ce46276949c912a8f3ed43a8a13b787d92a06a5c7b7',
+        'Justice':'b247b65f52b88086800f61ac7aedcf35cd9fcf74e6c66850ed46f75cab5c5186',
+        'Education':'2047e14243e910e95209a55ce65e26cf6817bff953fa2357b4606ea04eaca18e',
+        'Immigration':'59ec8eb3cd867886c44edc51b779680fcdbbc9b100116fd0d768be09c012c564'}
+
+
+def routes(area,events):
+    items=[(choice(e),documents(e)) for e in events]
+    check(digest(items)==ROUTES[area],'unverified labels or archive')
+    return items
+
+
 def screen(area,*path,rows=None):
     events=packet(area,rows)
-    menu={e['id']:e for e in events}
+    items=routes(area,events)
+    menu={item['id']:(item,docs) for item,docs in items}
     if not path:
         return dict(area=area,open=['Evidence'])
     check(path[0]=='Evidence','unknown control')
     if len(path)==1:
-        return dict(area=area,open=list(menu))
+        return dict(area=area,open=[item for item,_ in items])
     check(path[1] in menu,'wrong area')
-    e=menu[path[1]]
+    item,docs=menu[path[1]]
+    e=next(r for r in events if r['id']==path[1])
     if len(path)==2:
-        return dict({k:e[k] for k in ('parent','stage','date','question','result','version') if k in e},
-                    open=['Read archived source','Other records'])
+        return dict(item,**{k:e[k] for k in ('parent','stage','question','result','version') if k in e},
+                    open=[*docs,'Other records'])
     if path[2]=='Other records':
         return screen(area,'Evidence',*path[3:],rows=events)
-    check(path[2]=='Read archived source','wrong source control')
+    check(path[2] in docs,'wrong source control')
     if len(path)>3:
         check(path[3]=='Other records','unknown control')
         return screen(area,'Evidence',*path[4:],rows=events)
-    return dict(record=e,live_opened=False,packet_sha256=digest(events),open=['Other records'])
+    doc=docs[path[2]]
+    return dict(id=e['id'],**doc,live_opened=False,excerpt_sha256=digest(doc['excerpt']),
+                packet_sha256=digest(events),open=['Other records'])
 
 
 class Transfer(unittest.TestCase):
@@ -124,16 +222,66 @@ class Transfer(unittest.TestCase):
             self.assertIsNone(result['personal_recorded_interactions'])
             self.assertIsNone(result['formal_initiatives'])
             self.assertEqual(screen(area)['open'],['Evidence'])
+            self.assertEqual(result,audit(area))
+            listing=screen(area,'Evidence')
+            self.assertEqual(listing,screen(area,'Evidence',rows=rows+rows))
+            self.assertEqual(listing['open'],[choice(r) for r in rows])
             for row in rows:
-                path=('Evidence',row['id'],'Read archived source')
-                self.assertEqual(screen(area,*path)['record'],row)
-                self.assertEqual(screen(area,*path,'Other records'),screen(area,'Evidence'))
-                self.assertNotIn('distinction',screen(area,*path))
+                path=('Evidence',row['id'])
+                detail=screen(area,*path)
+                docs=documents(row)
+                self.assertEqual(detail['open'],[*docs,'Other records'])
+                for control,doc in docs.items():
+                    got=screen(area,*path,control)
+                    self.assertEqual(got['excerpt'],doc['excerpt'])
+                    self.assertEqual(got['original_link_only'],doc['original_link_only'])
+                    self.assertFalse(got['live_opened'])
+                    self.assertEqual(screen(area,*path,control,'Other records'),listing)
+                    self.assertNotIn('distinction',got)
+                with self.assertRaises(ValueError):
+                    screen(area,*path,'Read archived source')
             for altered in [rows[:-1], [dict(rows[0],version='ENR')]+rows[1:],
                             [dict(rows[0],url=rows[-1]['url'])]+rows[1:],
                             [dict(rows[0],actor='unverified')]+rows[1:]]:
                 with self.assertRaises(ValueError):
                     screen(area,*path,rows=altered)
+
+    def test_exact_navigation(self):
+        def read(area,key,control):
+            return screen(area,'Evidence',key,'Read offline excerpt · '+control)
+        a='house:119:1:80'
+        x='house:119:1:23'
+        offer=read('Education',a,'House Record · amendment offered 2025-03-25')
+        self.assertEqual(offer['excerpt'],education()[0]['excerpt'])
+        outcome=read('Education',a,'House Record · disposition 2025-03-27')
+        self.assertEqual(outcome['excerpt'],hp.load()['83']['rejected']['result']['text'])
+        for area,key in [('Education',a),('Immigration',x)]:
+            hdr=read(area,key,'House Clerk roll '+key.split(':')[-1]+' · header metadata only')
+            self.assertEqual(hdr['excerpt'],HEADERS[key]()['header'])
+            self.assertEqual(hdr['original_link_only'],HEADERS[key]()['url'])
+        es='Senate-engrossed text (ES) before the House'
+        law='Enacted law · Public Law 119-1'
+        voted=read('Immigration',x,es)
+        enacted=read('Immigration','PL119-1',law)
+        self.assertEqual(voted['excerpt'],enacted['excerpt'])
+        self.assertIn('BILLS-119s5es',voted['original_link_only'])
+        self.assertIn('PLAW-119publ1',enacted['original_link_only'])
+        for key,label in [(x,law),('PL119-1',es),(x,'House Clerk roll 80 · header metadata only')]:
+            with self.assertRaises(ValueError):
+                read('Immigration',key,label)
+
+    def test_archive_integrity(self):
+        key='house:119:1:23'
+        good=HEADERS[key]()
+        for bad in [dict(good,header=[]),HEADERS['house:119:1:80']()]:
+            with patch.dict(HEADERS,{key:lambda:bad}),self.assertRaises(ValueError):
+                screen('Immigration','Evidence',key)
+        with patch(__name__+'.choice',return_value={'id':key}),self.assertRaises(ValueError):
+            screen('Immigration','Evidence')
+        original=documents(custody()[0])
+        for broken in [{}, {'':next(iter(original.values()))},documents(custody()[1])]:
+            with patch(__name__+'.documents',return_value=broken),self.assertRaises(ValueError):
+                screen('Immigration','Evidence',key)
 
     def test_substitution(self):
         a,b=education()
