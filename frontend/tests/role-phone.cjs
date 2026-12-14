@@ -305,6 +305,17 @@ async function check() {
         const quote = details.locator("blockquote");
         assert.equal(await quote.isVisible(), true);
         assert.deepEqual(await quote.locator("p").allTextContents(), pin.paragraphs);
+        const limit = details.locator("[data-authorization]");
+        assert.equal(await limit.count(), pin.roll === 151 ? 1 : 0);
+        if (pin.roll === 151) {
+          assert.equal(await limit.innerText(), pin.authorization);
+          assert.match(pin.authorization, /would authorize .505,579,000 each fiscal year from 2026 through 2030/);
+          assert.match(pin.authorization, /does not show whether Congress appropriated funds/);
+          // Static markup has no React onToggle. Check fit at its target scroll position.
+          await details.evaluate(el => el.scrollIntoView({ block: "start" }));
+          const bounds = await limit.boundingBox();
+          assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= height, JSON.stringify(bounds));
+        }
         const box = await quote.boundingBox();
         assert.ok(box.x >= 0 && box.x + box.width <= width);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);

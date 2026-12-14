@@ -19,10 +19,12 @@ export default Object.freeze([
     "date": "2025-06-04",
     "version": "EH",
     "source": "https://www.govinfo.gov/content/pkg/BILLS-119hr2483eh/html/BILLS-119hr2483eh.htm",
-    "section": "§103(a)(1)(B) · change to §392A(a)(2)(D)",
+    "section": "House text · §103(a)(1)(B) and §103(c)",
     "paragraphs": [
-      "(a) In General.--Section 392A of the Public Health Service Act (42 U.S.C. 280b-1) is amended-- (1) in subsection (a)(2)-- (A) in subparagraph (C), by inserting ``and associated risks'' before the period at the end; and (B) in subparagraph (D), by striking ``opioids'' and inserting ``substances causing overdose''; and"
-    ]
+      "(a) In General.--Section 392A of the Public Health Service Act (42 U.S.C. 280b-1) is amended-- (1) in subsection (a)(2)-- (A) in subparagraph (C), by inserting ``and associated risks'' before the period at the end; and (B) in subparagraph (D), by striking ``opioids'' and inserting ``substances causing overdose''; and",
+      "(c) Authorization of Appropriations.--Section 392A(e) of the Public Health Service Act (42 U.S.C. 280b-1(e)) is amended by striking ``$496,000,000 for each of fiscal years 2019 through 2023'' and inserting ``$505,579,000 for each of fiscal years 2026 through 2030''."
+    ],
+    "authorization": "For overdose prevention, §103(c) would authorize $505,579,000 each fiscal year from 2026 through 2030. This clause alone does not show whether Congress appropriated funds, agencies spent them or people received services."
   },
   {
     "action": "house:119:1:33",

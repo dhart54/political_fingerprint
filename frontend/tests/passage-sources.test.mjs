@@ -136,3 +136,18 @@ test("Roll 33 qualifications stay with House passage even when another §2 is id
   assert.equal(passageExcerpt(item, { ...actionSources[0], version:"ENR" }, voteSources), null);
   assert.equal(get({}, [{ ...voteSources[0], readableUrl: c.clerk.slice(0,-1) + "2" }]), null);
 });
+
+test("Roll 151 annual authorization cannot come from the prior bill or the later law", () => {
+  const item = fixture(controls[1]);
+  const { actionSources, voteSources } = buildPublicReceipt(item);
+  const pin = passageExcerpt(item, actionSources[0], voteSources);
+  assert.match(pin.paragraphs[1], /392A\(e\).*\$505,579,000 for each of fiscal years 2026 through 2030/);
+  const evidence = read("renewal.json");
+  assert.equal(pin.paragraphs[1], evidence.later.authorization);
+  for (const {url} of [evidence.earlier, evidence.print, evidence.law]) {
+    const replaced = { ...item, source_basis:[url] };
+    assert.equal(passageExcerpt(replaced, {url}, voteSources), null);
+    assert.equal(passageExcerpt(replaced, actionSources[0], voteSources), null);
+  }
+  assert.equal(passageExcerpt(item, actionSources[0], [{url:evidence.clerk.url}]), null);
+});

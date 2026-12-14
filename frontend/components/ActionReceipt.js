@@ -291,6 +291,9 @@ function SourcesSection({ sources, digest }) {
                 <summary className="cursor-pointer py-2 font-medium">
                   Read excerpt · {source.excerpt.section}
                 </summary>
+                {source.excerpt.authorization && (
+                  <p data-authorization="" className="mb-2">{source.excerpt.authorization}</p>
+                )}
                 <blockquote className="space-y-2 border-l-2 border-stone-300 pl-2">
                   {source.excerpt.paragraphs.map((text, i) => (
                     <p key={i} className="whitespace-pre-line">{text}</p>

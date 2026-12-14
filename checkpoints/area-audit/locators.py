@@ -52,11 +52,36 @@ def justice_limits(pin, doc):
                 paragraphs=(*pin['paragraphs'], body[exceptions:listing].rstrip(), body[listing:], doc['timing']))
 
 
+def health_limits(pin, proof):
+    import renewal
+    comparison = renewal.compare(proof)
+    eh = proof['later']
+    house.check(pin['action'] == 'house:119:1:151' and pin['measure'] == 'hr2483'
+                and pin['version'] == 'EH' and pin['date'] == '2025-06-04'
+                and pin['source'] == eh['url'] and proof == renewal.packet()
+                and pin['paragraphs'] == (house.health.packet()['eh']['instruction'],), 'health scope')
+    amount = comparison['annual_authorization_usd']
+    start, end = comparison['fiscal_years_inclusive']['119hr2483eh']
+    house.check(f"inserting ``${amount:,} for each of fiscal years {start} through {end}''."
+                in eh['authorization'], 'annual amount and period')
+    return dict(pin, section='House text · §103(a)(1)(B) and §103(c)',
+                paragraphs=(*pin['paragraphs'], eh['authorization']),
+                authorization=f'For overdose prevention, §103(c) would authorize ${amount:,} each fiscal '
+                f'year from {start} through {end}. This clause alone does not show whether Congress '
+                'appropriated funds, agencies spent them or people received services.')
+
+
 def reader_entries():
     # Preserve the narrower, separately frozen independence comparisons.
     import material
-    return [justice_limits(pin, material.packet()['late']) if pin['roll'] == 33 else pin
-            for pin in entries()]
+    import renewal
+    result = entries()
+    for index, pin in enumerate(result):
+        if pin['roll'] == 33:
+            result[index] = justice_limits(pin, material.packet()['late'])
+        elif pin['roll'] == 151:
+            result[index] = health_limits(pin, renewal.packet())
+    return result
 
 
 if __name__ == '__main__':

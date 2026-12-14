@@ -29,7 +29,7 @@ Run `python -B locators.py` here to verify the generated excerpts against both a
 | House roll | Pinned document | Local reference |
 | --- | --- | --- |
 | 83 | H.R. 1048 EH | §2(a), proposed §117(a)(1) including both branches |
-| 151 | H.R. 2483 EH | §103(a)(1)(B), change to §392A(a)(2)(D) |
+| 151 | H.R. 2483 EH | §103(a)(1)(B) and §103(c), change to §392A(e) authorization |
 | 33 | H.R. 27 EH | §2, proposed Schedule I (e)(1), (3)–(4) and §7(a) |
 | 23 | S. 5 ES | §2, conditions and detainer in separate extracts. House PDF pages 2 lines 13–21 and 3 lines 6–11 when that exact document is supplied. |
 
@@ -51,3 +51,23 @@ Run `sh independence.sh >/dev/null` and `python -B -m unittest test_material` he
 The original comparison still uses (e)(1). Only the reader projection adds the qualifications.
 The current and prior House bills share the same §2 digest, so require the 119th measure, EH
 source, date, applicability text and Roll 33 chain. The official link opens the whole document.
+
+## Health authorization on Roll 151
+
+On June 4, 2025 the [House passed H.R. 2483](https://clerk.house.gov/Votes/2025151)
+as a whole. H2457 records the final House question. The [numbered print](https://docs.house.gov/billsthisweek/20250602/RCP_H2483_xml%20(002).pdf)
+119-4 page 5 lines 1–6 and [House text](https://www.govinfo.gov/content/pkg/BILLS-119hr2483eh/html/BILLS-119hr2483eh.htm)
+§103(c) replace the PHSA §392A(e) authorization of $496,000,000 annually for FY2019–23
+with $505,579,000 for each of FY2026–30. The separate §103(a) excerpt concerns program language.
+The Part A amendments add text to titles II–IV. Section 103 is in title I.
+
+[Public Law 119-44](https://www.govinfo.gov/content/pkg/PLAW-119publ44/html/PLAW-119publ44.htm),
+December 1, 2025, 139 Stat. 671, independently confirms this clause. The earlier H.R. 4531
+House text used FY2024–28 for the same annual amount. Neither the earlier proposal nor the
+later law supplies the House citation. These provisions establish no particular amount
+appropriated, obligated or spent, and no service delivery. No later appropriations were assessed.
+
+Run `python -B -m unittest test_renewal test_house_passage` and `python -B locators.py` here.
+From frontend run `node --test tests/passage-sources.test.mjs` and `node tests/role-phone.cjs`.
+The latter checks static layout after scrolling to the disclosure. The original comparison
+and the narrower §103(a) interpretation remain unchanged.

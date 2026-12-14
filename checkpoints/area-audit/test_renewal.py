@@ -42,3 +42,23 @@ class Renewal(unittest.TestCase):
         p['print']['page5'] = [x.replace('2026', '2024').replace('2030', '2028') for x in p['print']['page5']]
         with self.assertRaisesRegex(ValueError, 'authorization window'):
             r.compare(p)
+
+    def test_house_authorization_is_annual(self):
+        import locators
+        src = r.packet()
+        pin = next(p for p in locators.entries() if p['roll'] == 151)
+        result = locators.health_limits(pin, src)
+        self.assertEqual(result['paragraphs'][1], src['later']['authorization'])
+        self.assertIn('$505,579,000 each fiscal year from 2026 through 2030', result['authorization'])
+        for bad in [dict(pin, source=src['law']['url']), dict(pin, source=src['earlier']['url']),
+                    dict(pin, version='ENR'), dict(pin, action='house:118:1:715')]:
+            with self.assertRaises(ValueError):
+                locators.health_limits(bad, src)
+        for old, new in [('$505,579,000', '$496,000,000'), ('for each of', 'in total for'),
+                         ('2026', '2024'), ('2030', '2031'), ('392A(e)', '392A(a)')]:
+            trial = deepcopy(src)
+            for node in ('later', 'law'):
+                trial[node]['authorization'] = trial[node]['authorization'].replace(old, new)
+            trial['print']['page5'] = [line.replace(old, new) for line in trial['print']['page5']]
+            with self.subTest(change=new), self.assertRaises(ValueError):
+                locators.health_limits(pin, trial)
