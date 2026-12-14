@@ -17,7 +17,7 @@ from test_reader_dependencies import require
 prior=batch.prior
 # One question per line, with print and operative locator locked before
 # consulting participation. F = failed motion to suspend and pass.
-LOCK='7bb0ecb25a36b2fa6515b9a2eea6ff6ff3bacc6928d418188534ebe80b132ac1'
+LOCK='154613bb8562d6777359869c77a97c5debf938aeff593b6474795a31dd314002'
 DATA="""202329 2023-01-11 118hr26eh P|C|born-alive|§3(a), proposed §1532(a)–(c)|Care and reporting duties with criminal penalties. Mother protected from specified prosecution.
 2023225 2023-05-17 118hr2494eh P|X|officer-assault|§2, proposed (G)(i)–(ii)|Deportability for specified assault offenses via conviction or admission. No actual removal shown.
 202394 2023-01-30 118hr500eh S|X|investment-protection|§2(a), proposed (h)(1)|Investment company and agent may elect safeguards. No automatic account freeze.
@@ -47,7 +47,7 @@ DATA="""202329 2023-01-11 118hr26eh P|C|born-alive|§3(a), proposed §1532(a)–
 2025275 2025-09-17 119hr5143eh P|C|dc-pursuit|§2(a)(1)|Changes D.C. pursuit provisions in subtitle S, expressly excepted from H.R.5107 repeal.
 2025340 2025-12-16 119hr4371eh P|X|child-placement|§3(1), proposed (2)(A)(i)|HHS placement requires consultations for covered children. No specific placement proved.
 2025289 2025-11-18 119hr4405eh S|C|doj-disclosure|§2(a),(c)(1)|DOJ searchable disclosure within 30 days of enactment, with specified redactions including victim privacy. No full release inferred.
-2025128 2025-05-14 119hr2243eh A|X|officer-exception|§2(3)|Limited statutory officer exception. Same mechanism as H.R.354.
+2025128 2025-05-14 119hr2243eh P|X|officer-exception|§2(3)|Limited statutory officer exception. Same mechanism as H.R.354.
 2025298 2025-11-19 119hr5214eh P|C|dc-detention|§2(a)(2), proposed (j)|Mandatory pretrial detention for specified D.C. charges. Not every charged person.
 2025351 2025-12-17 119hr3492eh P|C|minor-offense|§2(a), proposed 116(a)|Criminal provision includes attempts and knowledge, subject to subsection (d) circumstances and (g) exceptions.
 2025313 2025-12-04 119hr1069eh P|A|school-funds|§2(a)(1)|Restricts school program funds for specified foreign-linked partnerships. No criminal penalty established here.
@@ -219,6 +219,14 @@ class Test(unittest.TestCase):
         for m,v in [('119hr9238','cdh'),('119hr11236','ih'),('119hjres1','rh'),('119s2503','es')]:
             self.assertEqual((by[m]['outcome'],by[m]['version']),('Failed',v))
         self.assertNotIn('house:119:2:221',sum(d['review_groups'].values(),[]))
+
+    def test_roll128(self):
+        r=parse()['house:119:1:128']
+        self.assertEqual((r['clerk'],r['date'],r['measure'],r['version'],r['question']),
+            ('https://clerk.house.gov/Votes/2025128','2025-05-14','119hr2243','eh','On Passage'))
+        self.assertEqual(r['locator'],'§2(3)')
+        self.assertEqual(PAIRS[3][:3],('118hr354','119hr2243',2))
+        with self.assertRaises(ValueError):parse(DATA.replace('119hr2243eh P|','119hr2243eh A|'))
 
     def test_bad(self):
         with self.assertRaises(ValueError):parse(DATA.replace('9238cdh F','9238eh P'))
