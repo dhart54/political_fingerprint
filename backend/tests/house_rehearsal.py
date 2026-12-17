@@ -172,6 +172,30 @@ def snapshot(conn, omit=None):
     return result
 
 
+def complete_disposable_roster(conn):
+    # These two entries already exist in Green. Only the historical test fixture
+    # needs them; the backfill must not count them as rows it proposes to add.
+    verified = (
+        ('B001328', 'Everton Blair Jr.', 'GA', '13', 'D', 'house'),
+        ('W000832', 'Aisha Wahab', 'CA', '14', 'D', 'house'),
+    )
+    columns = ('bioguide_id', 'name_display', 'state', 'district', 'party', 'chamber')
+    with conn.transaction(), conn.cursor(row_factory=tuple_row) as cur:
+        for expected in verified:
+            source = 'https://clerk.house.gov/Members/' + expected[0]
+            cur.execute("""SELECT bioguide_id,name_display,state,district,party,chamber
+                FROM public.legislators WHERE bioguide_id=%s""", (expected[0],))
+            row = cur.fetchone()
+            if row is None:
+                new_record = dict(zip(columns,expected),in_office=True)
+                check(db._insert_legislators(cur,[new_record]) == 1, ('fixture insert failed',source))
+                cur.execute("""SELECT bioguide_id,name_display,state,district,party,chamber
+                    FROM public.legislators WHERE bioguide_id=%s""", (expected[0],))
+                row = cur.fetchone()
+            check(row == expected, ('fixture roster identity conflict',source))
+            print('verified disposable baseline member',source)
+
+
 def rehearse(conn,batch,voters):
     print('PostgreSQL',conn.info.server_version,'fixture',fixture.FIXTURE.name)
     check(conn.info.server_version//10000==17 and conn.info.dbname=='house_rehearsal'
@@ -185,6 +209,7 @@ def rehearse(conn,batch,voters):
     fixture.reset_database(conn,tables)
     del tables
     conn.execute(fixture.MIGRATION.read_text())
+    complete_disposable_roster(conn)
     keys = {db._bill_key_from_ref(r['bill_ref']) for r,*_ in batch}
     with conn.cursor(row_factory=tuple_row) as cur:
         missing = keys - db._fetch_bill_id_map(cur,keys).keys()
@@ -218,7 +243,7 @@ def rehearse(conn,batch,voters):
 
 
 if __name__ == '__main__':
-    check(os.getenv('GITHUB_REF')==BRANCH and os.getenv('GITHUB_EVENT_NAME')=='create'
+    check(os.getenv('GITHUB_REF')==BRANCH and os.getenv('GITHUB_EVENT_NAME')=='push'
           and os.getenv('GITHUB_REPOSITORY')=='dhart54/political_fingerprint'
           and os.getenv('GITHUB_RUN_ATTEMPT')=='1','dedicated CI only')
     print('commit',os.environ['GITHUB_SHA'],'Tedford https://clerk.house.gov/Members/T000493')

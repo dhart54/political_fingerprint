@@ -1,11 +1,12 @@
 name: House 119-2 disposable rehearsal
 on:
-  create:
+  push:
+    branches: [dot/house-119-2-vote-rehearsal]
 permissions:
   contents: read
 jobs:
   reconcile:
-    if: github.repository == 'dhart54/political_fingerprint' && github.ref == 'refs/heads/dot/house-119-2-vote-rehearsal' && github.event.ref_type == 'branch' && github.run_attempt == 1
+    if: github.repository == 'dhart54/political_fingerprint' && github.ref == 'refs/heads/dot/house-119-2-vote-rehearsal' && github.event.before == '3670d4c1af43fdd719db6def7b7b9f8bddbce12b' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container: python:3.12-bookworm
@@ -24,6 +25,6 @@ jobs:
       - working-directory: backend
         run: |
           set -eu
-          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD^)" = 6940b2d5143413507475daadaff5423535b71d64
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD^)" = 3670d4c1af43fdd719db6def7b7b9f8bddbce12b
           python -m pip install -r requirements.txt
           PYTHONPATH=. PYTHON_DOTENV_DISABLED=1 python -u tests/house_rehearsal.py
